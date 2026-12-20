@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tumlio</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap');
+*{box-sizing:border-box}
+body{margin:0;color:#142b29;font:16px/1.55 Inter,Arial,sans-serif;background:linear-gradient(140deg,#9fd9bd,#e1f0e2 45%,#f8f7f2 86%) fixed}
+main{width:min(86%,1240px);margin:auto;min-height:100svh;display:grid;align-items:center;grid-template-columns:1.13fr 1fr;gap:5%;position:relative;padding:150px 0 80px}
+img{position:absolute;top:7%;width:222px;padding:9px 12px;background:#f6f4f0;border-radius:14px}
+h1,h2{font-family:Poppins,Arial,sans-serif;line-height:1.16;letter-spacing:-.045em;margin:0}
+h1{font-size:clamp(38px,4.15vw,61px)}span{display:block;color:#166a5c}
+p{color:#475f58;margin:16px 0 36px}
+header p{max-width:455px;font-size:18px;margin-top:30px}
+aside{display:flex;gap:12px;margin-top:82px}
+i{display:grid;place-items:center;width:96px;height:74px;background:#f8f7f2;border:1px solid #abcbb9;color:#166a5c;border-radius:17px;font: bold 26px Arial}
+i+i{transform:translateY(-28px);background:#e1f1e8}i:last-child{transform:translateY(-56px);background:#166a5c;color:white}
+section{background:#fdfffc;border:1px solid #d1e0d5;border-radius:24px;padding:clamp(28px,4vw,58px);min-height:510px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 20px 60px #142b2909}
+h2{font-size:clamp(28px,2.5vw,36px)}
+a,button,input{font:inherit;color:inherit;border:1px solid #98b3a6;border-radius:40px;background:transparent;display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:10px 16px;margin:0 0 14px;text-decoration:none;font-weight:600;cursor:pointer}
+.primary{background:#166a5c;color:white;border-color:transparent}
+.link{border:none;color:#166a5c;font-size:15px;margin:0}
+a:hover,button:hover{box-shadow:inset 0 0 0 100px #142b290d}
+:focus-visible{outline:3px solid #318476;outline-offset:3px}
+label{font-size:14px;font-weight:600}
+input{cursor:text;border-radius:12px;margin-top:5px;font-size:16px;font-weight:400}
+small{display:block;color:#774021;margin:8px 0}
+.home{display:grid;place-items:center;grid-template-columns:1fr;padding:0}
+@media(max-width:850px){
+main{display:flex;flex-direction:column;justify-content:center;gap:28px;width:min(90%,510px);padding:36px 0}
+img{position:static;width:165px;align-self:flex-start}
+header,section{width:100%}section{min-height:auto;padding:28px 22px}
+header p,p{font-size:15px;margin:12px 0 22px}header p{margin-bottom:0}
+h1{font-size:clamp(29px,8.5vw,42px)}aside{display:none}
+a,button,input{min-height:49px;margin-bottom:10px}
+}
+</style>
+</head>
+<body>
+<main></main>
+<template>
+<img alt="Tumlio" src="data:image/webp;base64,UklGRtIPAABXRUJQVlA4IMYPAADQTQCdASrgAXUAPj0cjEOiIaGUmPVwIAPEs5fF91f9+f9WL/s7ChgP56iGgDyex2mcj/OSp8JOyN/s/Wx+fd7t5ivOF84Tflt6nyF7rH28/238rf6z0u3snnHPsN99/tf7h/IPtH4BH41/L/65+V39j/ajkiwBflP9U/yP5aeNP6F+IB/MP6z/uORy+0+oB/NP67/nfvA+PT/R/vX+H9T30D/zv8N+SX2Efyb+qf7v++f433qvYX+4/scfrn//zpWrrsX5GXYxWHqJL4mBsSKd1nt2ljVd1MbY9wdidZg6FSR+JQaCIrPF6Sg0infY3HYcM0mhali2KwRPEJK9LzUHW7MSCbDnmW9cwtI8xP0b56ljp8/TYY1R6pOmbwUKRy5Fvm3AChQ7FxdAfZkkoHkoPqPPwV2c9Uw2SsDeqKwTZnLU9MKv1wbnJ2jw/3PY/4QI90b8hZhhlSDklEMgvtqfNO5hhBx7Q50o8+EFZvQtDhmSGRlfwe68qjxOxy1o+7/Awm217qq0uFM5tdkCu12+BfSmD3OL3GHyvjpDJ+A6LnM7H3iFIWiV/EVrZOQR/71EChOBSr099QOAofXB5DPPybnDmwO+ejh9i/vahy9S/aoITUjV4DNMi0UgbnmXPOsJGZpbG0uosIHDHEuIKDifGzB02rCiW8c3VeN7xwRtejQWUBVqSAqE25vQx6eL7gEmIpo1e0WEQ2m/CdJhi6I2vW0rfXMYD3eGKB4e5P2Cjwsi55LLKYdnrP9vHphneg+XR4oDjW8HhwgqYg2XP+v0TeOzcZ99JO3Y8fNv4UiPsFtlCEvX37mBeMHWgCzOYPzBsNjSJmwAAP7+BLKBPSeAUA6VXoJyUoXRF0UUKZfPHgGui8SV0oPzog+KGgt7ZVq0C/IIK6juzgGlPJ/nH7YFd4dm8iW7RqsfI/GHWJQD5zxgyd+9eTTFTYqIpnrNassicf+83EdVOvsjcYq/3PPan+BC/8i5BZkRSDeHKTt/1CP5S7z8gzK4oL7D/KSPeOjHVGQLmaegl9jmhmgS4mJmUg11t0x9hJogZwZqK8f4ve0uT/SL88g6jEuOp4y77PuHpW39J7453IFKz33H4pMy+lHuGdoC2NTIiXu3RggoudtxkDeVk3oJPN2TfIkILLGPRrbGhFvFuCADmrO8w3K84c0bYkljyOM+Fs0yzU97TpBMfw5d3EM/8DiXVMIkrZuJ/bsVJgx+CeaFUtNgih81hh2Ba23AV441vN+bTwSKFWgVHyn0RReV2UxFmJmC+XH1w7ZUCu92ZXopGyC+Ot0u4Y/MvRH4D45sp6dUBzCKb58YZyUdMIT8eZ/Vd3rGm2I2TwybT6PnkZKvVfAYQES7M/am8LtPWiOZNP6RieAjUsNjZkhggIS0a4Xw7Sro0hUeq7+g1IdgwbLe6+Eb/bx/j20SVj3m32nHom/EykqHGZhe7MB8aT/vVVKa1XyBsWCO5FNzT1C379ptfYtWcb/wLw61ULZnPjPZBA5UfmN8s2Pvzz6BBl/AESqwusVyTjkPKmgEr/C/EHhKbjxi/7F/Xd31hpg3TH6CfWf/Li2ceeAF49MGOXxMGQXF/C6fvhwzrXWwH1KBM19HY3/Qtg4vZFsmgFy1N857WpPLr1ABaJ+M/8r++7vemOBTMNfqWSv21QX0+X94vvtQjT/kVNvAZGeuVOH2gYxqDDJZ/i8x2m5HwxiUDNuTQhAWXdvgQg9ysyiiLik0B2S6Z2RdLjt+ZpJ8UroVQk18vSNa4vEuLNiGnU8TgzzlLTe9cNvwKt3iQt2KRYG6koTCxWUShgKiMiw5+HRr6B3ESLNsgIO65LfYdYT/+JvxioMiDUdP7BCG/ObmbTxcDQdtCehPEJOTq+UNV7FwpihSsL99S6EFGKfe1NCSYB+MzYs5oflZMslWcW9JOn6D+qgRvooRwWBa57D+LO3FAmI2gKXvfhoC6W/qAqFmrvpdl/QK/9fuVHaeTPCpEPU/aNAZvVGk4WiADGQqmfC4AS6YXIX7RtoVKGP8biQ+/809tDXYYKdoJxD0PNiqkLBXrSbtP3zOVk0DWsSkJeafAXcHG0MlSEX+pXcsDu3wNWrOtCPY40RtelQVc4MhU+MQF4cbx8ISsKjdLFoulh1H5Q8SKm6W6tGV59zIfQpr+H6D3dMRnet8ZekrpJzK4pXBi6xAPR85RPeXokRht+2CC1r6wV1VWUc5y+QbbF4gqU0/Vj8/CllHvcomZ/p6/FD1GCWG5hsqRdkmqDVf/8RJhoARm27FJU+dVcPBZGJmdcbANfdVpnpOOluQYS5/1Ota0todomhiRibqWq8XeU/W8MG66vb4hvpiQ0UOPawLThJFPeUgZjTcU8Zw0ZGNlJoYLuI5HnvGAvxsbWWqN2f6Fnby8O8hyZmbAlE8WeIA0kEyc+U5chBacgG3PS1MRrw2e9iab/i/r4Lrdv+GW/v/+Du37/OCDDo2srTEthuLtaClFpgRzh28/MOQv9roo+1GSB40W5OiMHuhnXOF35qpNJvcVWvJ3BQdnbsm/KjOCt0vIJ4F7THMWzAFOy3+z/3lI8JMNgoloTlxXMb3Fka4UHKBzWgvhnuPzYwQ+96vRdjICWeRYOJ3IK+5XsUVYuc7sgAHHnuct6YsTfn1c+ndduno9AViMUxG6A6hx5MAmb+pKbRuwWXZdLzyg0xQE+xIQ1TXs89ki+q/meqjrFxw6cd/QaUw5skwviKy4cgoU8LIr2g83rfi/qgqtAUTSVqG4NV9T3QdsBW4nf66p0m+0MCV6mR21dpzcjf19N4RU9XJzay6CHaOaQYWTG31tlzGvmLcqCNB/XoO+2+eORgDnls4WgqQJrdo91tRnLTPKewg24JpkjkDpXSNnpF/kPr46SdPFvRUp+b2MVT+sGV6tHCMUmneBdc/Nw/mpz3wPXn0CmRc7u4jxmMPRCiDsKJBt99Uo3OfoV1cciUDOnBrNb5PYVbicS3FBWgNsmxyTjJInw9kXP7/4nlYWE3YsB7zM6MfuEruKYAgQnU3pPWTVzPs/YzMJGikLFKc0/3uI3d9/3F8YdZSYOaqIhK99PvpRfba1N7ioZjUchIZfL4aG/mPmS+39QbzrJN1A654bP2Dnrhv1Vb7lZH4x2oLf1997kpdvQqi8u1BZ72Df1mpGA9pcZ6LCdRtdjK4GBaBljfEt5w0ISvotDqznEN6W2ziqLHUMvbBd+GCAYpFwgR5zz+sfy6S3k1YlnGpbCXysI44dLLdQL4tkVWml75S5GCJ6xnR7Anqg/FUX5zsaHkRCHJeBfdhbEWCWYDPSkGhHriitfmIc0DXG9Qwa0cRTcebTUFGEksUh+ymd9L5soy5XDU/DJxPD5938i9YjmiT0/sx9Ar/WuNQ9rbz+5p6hJadjz8aMkUw9zUGngPWkHDRmJXfVLPvbAYa+T+ya6c8hm3R+6BMgzrzq4not5YDV0ZHlm+BKMKZxHgoycs9oGY+6bFiqdxEu934ifr+yHG6WoX5UnWUi0bP8uzbVNjb2Sdr6WUAIbhz4bnilIyaBp/R4KwREeAGf2KHQXy4SrI7kxbV9d+EtN08QW9av1vQUWNb6blQ0/CYfsQklfkcyRJyA5u1Bl489TfIwk91eD1myDMPrvNBGurXlj4VSia/YSQL08o119ckMxfrP3pToZacHmJ3LXhFMCjyVpJwC3Q4czSzcCZJVlmyo0kiH+k8AXwVDkih0v/mhXyVJC1CvO0OqVWFLj0aBDyhJG/iq8swoWgeOqRUZ67LqwwckRw7rvYteKel7uMA5SJQWMc0gBlaOemrwTrKC5BvcIBOmkwcDzNSmA/nDTYRRiMmrIGOsBPh/JOhiqCMfhKf8NUfYfMZ+gmhHusFDa7G93yCRnyCObv7cHEKyKZEh5dmgMD0vYLIoeOx7bcGbV+BjrPG2WRR2aSZA85OBN5Opg5JYm1KRzeyyv1kvmW/+4oeRG3nrIwacHKshv9UzP1PgMnR5yiowlKtNdNkuIDU9cvC3d0p0t/5BPwCKb+aCkFZ/bjJtG1Aa+0pqAN46zEp16ktlaIvSoIHG5460Sz3wBt1Adu8qyoOTtizzH4wMbxRPxKlCo6tvES3h/Zm3x1NVFrd4Rvy07tGsuIv6XtpjXTC6mbYMah946jSPC1YToatz6b2+hOsrRyx5jz5jp1LN+tOGNqcWR444Xut2/wuAv06p9OIhqIAqCCsbJhrbKj+u/YDpFyPMtIDbAjywT4JdrWQBNCU0yBIMx5LfcPZlx/aAn6eH//rcCKvW60KM25Duy17dDi3/EWuxsxHp1TLCr9P/E4ZrzW+19/dv0EfxLTtr4H5t/S0Rbi6ZYbPyYNN3Ugy5VBPOowx7ufBpO1NBL4zLzFsC5ntEZBSTkd/6b3NYx2GOC3snAfKh5rdGFcZ3j3gK9JYukDWuaz72aDnv8TtWZOz4cpOJ54z7wWrVD8a+2wMLatFjHx9zxMEYs7CvLYC+Ob0bXmFsLJhx4HWMbTOf+f5pys1srj3tom+jXGs/gy9L/An/Ovlnx2E20ZPdWMVE/I6ezYvvGmydtEFh+4MZxbYXIPsy0PsSSvyucHlckKnGQcRWkHR2+xPNGilKMD8BemXNHjOkSn9uv46anCVp3MRZmeN5xiuc8oREx21LttgogbtjaHw3BPCA9kJ6vN8G80BcxnubviSi3LtE1Yb3qYcCactCz9bkjKvVWmVfRjwikSwXC5k9gicYCTYBJh8slVbXQA+2XnFx9GrkGvDBVF+Z+h9RzuYRmW6+YwWEMCKEsVVakUjWZOzoobY/gpSkQdHTd6UPx/PcSooh7Q1XkSdzFAYknqMBVRT6bV5scvh14w+DiYG2E9zAJSKrVPfwjGSn6sWmN/jv3NvL/oXM564ekwvI94B/wTjlDe9IIhoeaAwiIETvyR0Yvlj4dt8nmgTQ/NBNshGwoQb1bWOwfyKw+O40GkVPrrVC54Xv3M31EPIeCCoHPJyhkqmQ8lY0PrNKiM5DuUeItr/iWmOm2MdSgwPIwjFyWk3t05X4SKIAt0UF+poOWRoFev+ywtoH5oI7zNpBTTW89OwwRwE140bpQrvQ0NLLm9oMkoeE7XPM/UFg06AB00va+Ptf+XNJOxLE2lmsEkchVB3J2DKUvcLMQpgmXch0sbOukvlHIyi/wzKWdVtfcXichbWhqyyTeEub0PHHTQ6/pNfqEXslkygHvms75GwLEn3n6/HioS7t3DcVBgelLxLSBsWNmdz8Xsr8mKvRufI+ChSJE4XigaptHR4CTl/sU6ZVdFU/8tLURTWlQpukzyTM31uXKy90intbEAlurMZpnu3Wqut8DxxYZ2k2fU1ygBPggAtY+AAAAAADWJMT4AwnG7r3TUAAAA=">
+<header><h1>From idea to<span>your own business.</span></h1>
+<p>Get a plan based on your skills, goals and budget, with prompts for the AI you already use.</p>
+<aside aria-hidden="true"><i>✓</i><i>✓</i><i>→</i></aside></header>
+<section aria-live="polite"></section>
+</template>
+<script>
+// Set these to the public values from the Tumlio Supabase project.
+const projectUrl = '', publishableKey = ''
+const main = document.querySelector('main')
+const link = (path,label,style='') => '<a href="#'+path+'" class="'+style+'">'+label+'</a>'
+let client
+async function auth(){
+ if(!projectUrl || !publishableKey) throw Error('Account access is still being set up. You can continue as a guest.')
+ if(!client){
+  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.49.4')
+  client=createClient(projectUrl,publishableKey)
+ }
+ return client.auth
+}
+function render(){
+ const page=location.hash.slice(1)
+ const home=page==='home'
+ main.className=home?'home':''
+ document.title=(home?'Home':page.startsWith('signup')?'Create account':page.startsWith('signin')?'Sign in':'Welcome')+' · Tumlio'
+ if(home){main.innerHTML='<h1>Home</h1>';return}
+ main.replaceChildren(document.querySelector('template').content.cloneNode(true))
+ const card=main.querySelector('section')
+ if(!/^(signup|signin)(-email)?$/.test(page)){
+  card.innerHTML="<h2>Let's get started.</h2><p>Choose how you'd like to enter Tumlio.</p>"+link('signup','Create an account →','primary')+link('signin','Sign in')+link('home','Continue as guest →','link')
+  return
+ }
+ const signup=page.startsWith('signup'), email=page.endsWith('-email')
+ const title=signup?'Create an account':'Sign in'
+ card.innerHTML='<h2>'+title+'</h2><p>'+(email?'Enter your email and password.':'Choose how to continue.')+'</p>'+
+ (email?'<form method="post"><label>Email<input required type="email" name="email" autocomplete="email"></label><label>Password<input required type="password" name="password" autocomplete="'+(signup?'new':'current')+'-password" '+(signup?'minlength="8"':'')+'></label><button class="primary">'+title+'</button></form>':
+ '<button class="primary">Continue with Google</button>'+link(page+'-email','Continue with email'))+
+ '<small role="status"></small>'+link(email?page.split('-')[0]:'welcome','← Back','link')
+ const status=card.querySelector('small')
+ const button=card.querySelector('button')
+ async function submit(event){
+  event.preventDefault()
+  button.disabled=true
+  status.textContent='Connecting…'
+  try{
+   const api=await auth()
+   const redirect=location.origin+location.pathname
+   if(!email){
+    const result=await api.signInWithOAuth({provider:'google',options:{redirectTo:redirect}})
+    if(result.error)throw result.error
+    return
+   }
+   const data=Object.fromEntries(new FormData(card.querySelector('form')))
+   const result=signup?await api.signUp({...data,options:{emailRedirectTo:redirect}}):await api.signInWithPassword(data)
+   if(result.error)throw result.error
+   if(result.data.session) location.hash='home'
+   else status.textContent='Check your email to confirm your account.'
+  }catch(error){status.textContent=error.message}
+  finally{button.disabled=false}
+ }
+ if(email)card.querySelector('form').onsubmit=submit
+ else button.onclick=submit
+}
+window.onhashchange=render
+render()
+if(projectUrl && publishableKey && location.hash.includes('access_token=')){
+ auth().then(api=>api.getSession()).then(({data})=>{if(data.session)location.replace('#home')}).catch(()=>location.replace('#signin'))
+}
+</script>
+</body></html>
