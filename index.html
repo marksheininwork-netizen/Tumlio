@@ -55,6 +55,7 @@ const main = document.querySelector('main')
 const link = (path,label,style='') => '<a href="#'+path+'" class="'+style+'">'+label+'</a>'
 let clientPromise
 function auth(){
+ if(location.hostname.endsWith('.github.io'))return Promise.reject(Error('Shared preview origin'))
  if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.4')
   .then(({createClient})=>createClient(projectUrl,publishableKey,{auth:{flowType:'pkce',detectSessionInUrl:false}}).auth)
   .catch(error=>{clientPromise=null;throw error})
@@ -83,6 +84,9 @@ function render(){
   return
  }
  const signup=page.startsWith('signup'), email=page.endsWith('-email')
+ if(location.hostname.endsWith('.github.io')){
+  card.innerHTML='<h2>Preview only</h2><p>Account sign-in needs Tumlio’s own secure website. You can still try the guest screen here.</p>'+link('home','Continue as guest →','primary')+link('welcome','← Back','link');return
+ }
  const title=signup?'Create an account':'Sign in'
  card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
  (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>'+(signup?'<label>Username (optional)<input name="username" maxlength="32" autocomplete="username"></label>':'')+'<button class="primary">Send code</button></form>':
