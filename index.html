@@ -75,14 +75,16 @@ function render(){
  }
  const signup=page.startsWith('signup'), email=page.endsWith('-email')
  const title=signup?'Create an account':'Sign in'
- card.innerHTML='<h2>'+title+'</h2><p>'+(email?'Enter your email and password.':'Choose how to continue.')+'</p>'+
- (email?'<form method="post"><label>Email<input required type="email" name="email" autocomplete="email"></label><label>Password<input required type="password" name="password" autocomplete="'+(signup?'new':'current')+'-password" '+(signup?'minlength="8"':'')+'></label><button class="primary">'+title+'</button></form>':
+ card.innerHTML='<h2>'+title+'</h2><p>'+(email?'We’ll email you a one-time code.':'Choose how to continue.')+'</p>'+
+ (email?'<form method="post"><label>Email<input required type="email" name="email" autocomplete="email"></label>'+(signup?'<label>Username (optional)<input name="username" maxlength="32" autocomplete="username"></label>':'')+'<button class="primary">Send code</button></form>':
  '<button class="primary">Continue with Google</button>'+link(page+'-email','Continue with email'))+
  '<small role="status"></small>'+link(email?page.split('-')[0]:'welcome','← Back','link')
  const status=card.querySelector('small')
+ let destination
  const button=card.querySelector('button')
  async function submit(event){
   event.preventDefault()
+  if(button.disabled)return
   button.disabled=true
   status.textContent='Connecting…'
   try{
@@ -94,10 +96,25 @@ function render(){
     return
    }
    const data=Object.fromEntries(new FormData(card.querySelector('form')))
-   const result=signup?await api.signUp({...data,options:{emailRedirectTo:redirect}}):await api.signInWithPassword(data)
+   if(destination){
+    const result=await api.verifyOtp({email:destination,token:data.code.trim(),type:'email'})
+    if(result.error)throw result.error
+    if(result.data.session && card.isConnected) location.hash='home'
+    return
+   }
+   const result=await api.signInWithOtp({email:data.email,options:{
+    shouldCreateUser:signup,
+    ...(signup && data.username.trim()?{data:{username:data.username.trim()}}:{})
+   }})
    if(result.error)throw result.error
-   if(result.data.session) location.hash='home'
-   else status.textContent='Check your email to confirm your account.'
+   destination=data.email
+   const form=card.querySelector('form')
+   form.innerHTML='<label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label>'
+   button.textContent='Verify code'
+   form.append(button)
+   form.querySelector('input').focus()
+   card.querySelector('p').textContent='Enter the code sent to '+destination+'.'
+   status.textContent=''
   }catch(error){status.textContent=error.message}
   finally{button.disabled=false}
  }
