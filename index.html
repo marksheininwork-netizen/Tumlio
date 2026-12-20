@@ -22,11 +22,12 @@ h2{font-size:clamp(28px,2.5vw,36px)}
 a,button,input{font:inherit;color:inherit;border:1px solid #98b3a6;border-radius:40px;background:transparent;display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:10px 16px;margin:0 0 14px;text-decoration:none;font-weight:600;cursor:pointer}
 .primary{background:#166a5c;color:white;border-color:transparent}
 .link{border:none;color:#166a5c;font-size:15px;margin:0}
-a:hover,button:hover{box-shadow:inset 0 0 0 100px #142b290d}
+a:hover,button:not(:disabled):hover{box-shadow:inset 0 0 0 100px #142b290d}
 :focus-visible{outline:3px solid #318476;outline-offset:3px}
 label{font-size:14px;font-weight:600}
 input{cursor:text;border-radius:12px;margin-top:5px;font-size:16px;font-weight:400}
 small{display:block;color:#774021;margin:8px 0}
+button:disabled{opacity:.55;cursor:wait}
 .home{display:grid;place-items:center;grid-template-columns:1fr;padding:0}
 @media(max-width:850px){
 main{display:flex;flex-direction:column;justify-content:center;gap:28px;width:min(90%,510px);padding:36px 0}
@@ -52,14 +53,22 @@ a,button,input{min-height:49px;margin-bottom:10px}
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
 const link = (path,label,style='') => '<a href="#'+path+'" class="'+style+'">'+label+'</a>'
-let client
-async function auth(){
- if(!projectUrl || !publishableKey) throw Error('Account access is still being set up. You can continue as a guest.')
- if(!client){
-  const {createClient}=await import('https://esm.sh/@supabase/supabase-js@2.49.4')
-  client=createClient(projectUrl,publishableKey)
- }
- return client.auth
+let clientPromise
+function auth(){
+ if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.4')
+  .then(({createClient})=>createClient(projectUrl,publishableKey,{auth:{flowType:'pkce',detectSessionInUrl:false}}).auth)
+  .catch(error=>{clientPromise=null;throw error})
+ return clientPromise
+}
+const redirect = new URL(location.pathname,location.origin).href
+let callbackNotice=''
+function message(error, fallback){
+ const code=error?.code
+ if(code==='over_email_send_rate_limit'||code==='over_request_rate_limit')return 'Too many requests. Wait a minute before trying again.'
+ if(code==='otp_expired'||code==='invalid_grant')return 'That code is invalid or expired. Try again or request a new code.'
+ if(code==='email_address_invalid')return 'Enter a valid email address.'
+ if(code==='email_address_not_authorized')return 'Email delivery is in testing and this address is not enabled yet.'
+ return fallback
 }
 function render(){
  const page=location.hash.slice(1)
@@ -75,56 +84,101 @@ function render(){
  }
  const signup=page.startsWith('signup'), email=page.endsWith('-email')
  const title=signup?'Create an account':'Sign in'
- card.innerHTML='<h2>'+title+'</h2><p>'+(email?'We’ll email you a one-time code.':'Choose how to continue.')+'</p>'+
- (email?'<form method="post"><label>Email<input required type="email" name="email" autocomplete="email"></label>'+(signup?'<label>Username (optional)<input name="username" maxlength="32" autocomplete="username"></label>':'')+'<button class="primary">Send code</button></form>':
- '<button class="primary">Continue with Google</button>'+link(page+'-email','Continue with email'))+
- '<small role="status"></small>'+link(email?page.split('-')[0]:'welcome','← Back','link')
- const status=card.querySelector('small')
- let destination
- const button=card.querySelector('button')
- async function submit(event){
+ card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
+ (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>'+(signup?'<label>Username (optional)<input name="username" maxlength="32" autocomplete="username"></label>':'')+'<button class="primary">Send code</button></form>':
+ '<button type="button" class="primary" data-google>Continue with Google</button>'+link(page+'-email','Continue with email'))+
+ '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome','← Back','link')
+ const status=card.querySelector('small'), button=card.querySelector('button')
+ if(callbackNotice){status.textContent=callbackNotice;callbackNotice=''}
+ if(!email){
+  button.onclick=async()=>{
+   if(button.disabled)return
+   button.disabled=true
+   status.textContent='Connecting to Google…'
+   try{
+    const api=await auth()
+    const {error}=await api.signInWithOAuth({provider:'google',options:{redirectTo:redirect}})
+    if(error)throw error
+   }catch(error){
+    status.textContent=message(error,'Google sign-in is unavailable right now. Try email or continue as a guest.')
+    button.disabled=false
+   }
+  }
+  return
+ }
+ const form=card.querySelector('form')
+ let identity=null, resend=null, lastSent=0
+ const idle=(flag)=>{button.disabled=flag;if(resend)resend.disabled=flag}
+ const send=async(details)=>{
+  const api=await auth()
+  const {error}=await api.signInWithOtp({email:details.email,options:{
+   shouldCreateUser:signup,emailRedirectTo:redirect,
+   ...(signup&&details.username?{data:{username:details.username}}:{})
+  }})
+  if(error)throw error
+  lastSent=Date.now()
+ }
+ form.onsubmit=async(event)=>{
   event.preventDefault()
   if(button.disabled)return
-  button.disabled=true
-  status.textContent='Connecting…'
+  const d=new FormData(form)
+  idle(true)
   try{
-   const api=await auth()
-   const redirect=location.origin+location.pathname
-   if(!email){
-    const result=await api.signInWithOAuth({provider:'google',options:{redirectTo:redirect}})
-    if(result.error)throw result.error
+   if(identity){
+    status.textContent='Checking code…'
+    const api=await auth()
+    const {data,error}=await api.verifyOtp({email:identity.email,token:String(d.get('code')||'').trim(),type:'email'})
+    if(error)throw error
+    if(!data.session)throw Error('Missing session')
+    if(card.isConnected)location.hash='home'
     return
    }
-   const data=Object.fromEntries(new FormData(card.querySelector('form')))
-   if(destination){
-    const result=await api.verifyOtp({email:destination,token:data.code.trim(),type:'email'})
-    if(result.error)throw result.error
-    if(result.data.session && card.isConnected) location.hash='home'
-    return
-   }
-   const result=await api.signInWithOtp({email:data.email,options:{
-    shouldCreateUser:signup,
-    ...(signup && data.username.trim()?{data:{username:data.username.trim()}}:{})
-   }})
-   if(result.error)throw result.error
-   destination=data.email
-   const form=card.querySelector('form')
-   form.innerHTML='<label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" required></label>'
+   status.textContent='Requesting a code…'
+   const details={email:String(d.get('email')||'').trim(),username:String(d.get('username')||'').trim().slice(0,32)}
+   await send(details)
+   if(!card.isConnected)return
+   identity=details
+   form.innerHTML='<label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>'
    button.textContent='Verify code'
    form.append(button)
+   resend=document.createElement('button')
+   resend.type='button'
+   resend.className='link'
+   resend.textContent='Resend code'
+   form.append(resend)
+   resend.onclick=async()=>{
+    if(button.disabled)return
+    if(Date.now()-lastSent<60000){status.textContent='Wait one minute before requesting another code.';return}
+    idle(true)
+    try{await send(identity);status.textContent='A new code was requested. Check your email.'}
+    catch(error){status.textContent=message(error,'Couldn’t request another code. Try again shortly.')}
+    finally{idle(false)}
+   }
    form.querySelector('input').focus()
-   card.querySelector('p').textContent='Enter the code sent to '+destination+'.'
+   card.querySelector('p').textContent='Check your inbox for '+identity.email+'. Enter the code, or follow the sign-in link if your email contains one.'
    status.textContent=''
-  }catch(error){status.textContent=error.message}
-  finally{button.disabled=false}
+  }catch(error){status.textContent=message(error,identity?'Couldn’t verify that code. Check it and try again.':'Couldn’t request a code. Try again later, or continue as a guest.')}
+  finally{idle(false)}
  }
- if(email)card.querySelector('form').onsubmit=submit
- else button.onclick=submit
 }
-window.onhashchange=render
-render()
-if(projectUrl && publishableKey && location.hash.includes('access_token=')){
- auth().then(api=>api.getSession()).then(({data})=>{if(data.session)location.replace('#home')}).catch(()=>location.replace('#signin'))
+window.addEventListener('hashchange',()=>{render();main.querySelector('h2')?.focus()})
+async function start(){
+ const q=new URLSearchParams(location.search), hashParams=new URLSearchParams(location.hash.slice(1))
+ const code=q.get('code')
+ if(!code&&!q.has('error')&&!hashParams.has('error')){render();return}
+ history.replaceState(null,'',redirect+'#signin')
+ main.textContent='Finishing sign-in…'
+ try{
+  if(!code)throw Error('No OAuth code')
+  const api=await auth()
+  const {data,error}=await api.exchangeCodeForSession(code)
+  if(error||!data.session)throw error||Error('No session')
+  history.replaceState(null,'',redirect+'#home')
+ }catch{
+  callbackNotice='Sign-in couldn’t be completed. Start again in this browser, or try email.'
+ }
+ render()
 }
+start()
 </script>
 </body></html>
