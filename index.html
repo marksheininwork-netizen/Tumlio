@@ -22,6 +22,7 @@ i+i{transform:translateY(-28px);background:#e1f1e8}i:last-child{transform:transl
 section{background:#fdfffc;border:1px solid #d1e0d5;border-radius:24px;padding:clamp(28px,4vw,58px);min-height:510px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 20px 60px #142b2909}
 h2{font-size:clamp(28px,2.5vw,36px)}
 a,button,input{font:inherit;color:inherit;border:1px solid #98b3a6;border-radius:40px;background:transparent;display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:10px 16px;margin:0 0 14px;text-decoration:none;font-weight:600;cursor:pointer}
+.google-entry{display:flex;justify-content:center;align-items:center;min-height:44px;margin:0 0 14px;color:#294a44;font-size:14px}.google-entry iframe{max-width:100%}
 .primary{background:#166a5c;color:white;border-color:transparent}
 .link{border:none;color:#166a5c;font-size:15px;margin:0}
 a:hover,button:not(:disabled):hover{box-shadow:inset 0 0 0 100px #142b290d}
@@ -58,6 +59,47 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
 const link = (path,label,style='') => '<a href="#'+path+'" class="'+style+'">'+label+'</a>'
+const useDirectGoogle = location.origin === 'https://tumlio.wholewren.com';
+const googleClientId = '35782599148-134pltipdct7lg0poc4h6fd5ecibii0i.apps.googleusercontent.com';
+let googleLibrary;
+function loadGoogle(){
+ if(window.google?.accounts?.id)return Promise.resolve(window.google.accounts.id);
+ if(!googleLibrary)googleLibrary=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://accounts.google.com/gsi/client';script.async=true;
+  const fail=()=>{clearTimeout(timer);script.remove();reject(new Error('Google unavailable'));};
+  const timer=setTimeout(fail,12000);
+  script.onload=()=>{if(!window.google?.accounts?.id){fail();return;}clearTimeout(timer);resolve(window.google.accounts.id);};
+  script.onerror=fail;
+  document.head.append(script);
+ }).catch(error=>{googleLibrary=null;throw error;});
+ return googleLibrary;
+}
+async function renderGoogle(card, status, signup){
+ const mount=card.querySelector('[data-google-direct]');
+ let exchanging=false;
+ try{
+  const nonceBytes=crypto.getRandomValues(new Uint8Array(32));
+  const nonce=btoa(String.fromCharCode(...nonceBytes));
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce)));
+  const hashed=Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('');
+  const google=await loadGoogle();
+  if(!mount.isConnected)return;
+  google.initialize({client_id:googleClientId,nonce:hashed,ux_mode:'popup',auto_select:false,callback:async(result)=>{
+   if(!mount.isConnected||!result?.credential||exchanging)return;
+   exchanging=true;status.textContent='Finishing Google sign-in…';
+   try{
+    const api=await auth();
+    const {data,error}=await api.signInWithIdToken({provider:'google',token:result.credential,nonce});
+    if(error||!data?.session)throw error||new Error('Missing session');
+    location.hash='home';
+   }catch(error){status.textContent=message(error,'Google sign-in did not finish. You can try again or use email.');}
+   finally{exchanging=false;}
+  }});
+  mount.replaceChildren();
+  google.renderButton(mount,{type:'standard',theme:'outline',size:'large',shape:'pill',text:signup?'signup_with':'continue_with',logo_alignment:'left',width:Math.max(200,Math.min(360,Math.floor(mount.clientWidth||300)))});
+ }catch(error){if(mount.isConnected){mount.replaceChildren();status.textContent='Google sign-in is unavailable here right now. You can still use email.';}}
+}
 let clientPromise
 function auth(){
  if(location.hostname.endsWith('.github.io'))return Promise.reject(Error('Shared preview origin'))
@@ -95,11 +137,12 @@ function render(){
  const title=signup?'Create an account':'Sign in'
  card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
  (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>'+(signup?'<label>Username (optional)<input name="username" maxlength="32" autocomplete="username"></label>':'')+'<button class="primary">Send code</button></form>':
- '<button type="button" class="primary" data-google>Continue with Google</button>'+link(page+'-email','Continue with email'))+
+ (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="primary" data-google>Continue with Google</button>')+link(page+'-email','Continue with email'))+
  '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome','← Back','link')
  const status=card.querySelector('small'), button=card.querySelector('button')
  if(callbackNotice){status.textContent=callbackNotice;callbackNotice=''}
  if(!email){
+  if(useDirectGoogle){void renderGoogle(card,status,signup);return;}
   button.onclick=async()=>{
    if(button.disabled)return
    button.disabled=true
