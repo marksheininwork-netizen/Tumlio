@@ -13,7 +13,8 @@ function validatePolicy(p){
  if(!p||!validActor(p.id)||!Array.isArray(p.scopes)||!p.scopes.length||p.scopes.some(x=>!validScope(x)))throw Error("Invalid reviewed OAuth policy.");
  const issuer=exactHttps(p.issuer), auth=exactHttps(p.authorize), token=exactHttps(p.token);
  const redirect=exactHttps(p.redirect),resource=exactHttps(p.resource);
- const client=p.confidential?{href:p.clientId,origin:exactHttps(p.clientOrigin).origin}:exactHttps(p.clientId);
+ const client=(p.confidential||p.dynamic)?{href:p.clientId,origin:exactHttps(p.clientOrigin).origin}:exactHttps(p.clientId);
+ if(p.dynamic&&!/^[A-Za-z0-9._-]{8,240}$/.test(p.clientId||""))throw Error("Invalid reviewed OAuth policy.");
  if(p.confidential&&(!/^[A-Za-z0-9._-]{8,240}$/.test(p.clientId||"")||typeof p.clientSecret!=="string"||!(/^[!-~]{12,1000}$/).test(p.clientSecret)))throw Error("Invalid reviewed OAuth policy.");
  if(auth.origin!==(p.authorizeOrigin||issuer.origin)||token.origin!==(p.tokenOrigin||issuer.origin)||redirect.origin!==client.origin)throw Error("Invalid reviewed OAuth policy.");
  return {issuer,auth,token,client,redirect,resource};
