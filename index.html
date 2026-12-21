@@ -93,6 +93,7 @@ async function renderGoogle(card, status, signup){
     const api=await auth();
     const {data,error}=await api.signInWithIdToken({provider:'google',token:result.credential,nonce});
     if(error||!data?.session)throw error||new Error('Missing session');
+    currentTumlioSession=data.session;
     location.hash='home';
    }catch(error){status.textContent=message(error,'Google sign-in did not finish. You can try again or use email.');}
    finally{exchanging=false;}
@@ -102,6 +103,7 @@ async function renderGoogle(card, status, signup){
  }catch(error){if(mount.isConnected){mount.replaceChildren();status.textContent='Google sign-in is unavailable here right now. You can still use email.';}}
 }
 let clientPromise
+let currentTumlioSession=null;
 function auth(){
  if(location.hostname.endsWith('.github.io'))return Promise.reject(Error('Shared preview origin'))
  if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.4')
@@ -129,7 +131,7 @@ function render(){
   import('/home-chat.mjs').then(({mountHomeChat})=>{
    if(location.hash!=='#home')return;
    return mountHomeChat(main,{getAccessToken:async()=>{
-    try{const api=await auth();const session=await api.getSession();return session.data?.session?.access_token||null;}catch{return null;}
+    try{if(currentTumlioSession?.access_token)return currentTumlioSession.access_token;const api=await auth();const {data}=await api.getSession();return data?.session?.access_token||null;}catch{return null;}
    }});
   }).catch(()=>{if(location.hash==='#home')main.textContent='Home is temporarily unavailable.';});
   return;
@@ -192,6 +194,7 @@ function render(){
     const {data,error}=await api.verifyOtp({email:identity.email,token:String(d.get('code')||'').trim(),type:'email'})
     if(error)throw error
     if(!data.session)throw Error('Missing session')
+    currentTumlioSession=data.session;
     if(card.isConnected)location.hash='home'
     return
    }
@@ -235,6 +238,7 @@ async function start(){
   const api=await auth()
   const {data,error}=await api.exchangeCodeForSession(code)
   if(error||!data.session)throw error||Error('No session')
+  currentTumlioSession=data.session;
   history.replaceState(null,'',redirect+'#home')
  }catch{
   callbackNotice='Sign-in couldn’t be completed. Start again in this browser, or try email.'
