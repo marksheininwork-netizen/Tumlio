@@ -8,7 +8,7 @@ const clean=(x,n)=>typeof x==="string"?x.trim().slice(0,n):"";
 export async function readPublicRepo(key,network=fetch){
  if(typeof key!=="string"||!Object.hasOwn(REPOS,key))throw Error("Choose a listed public repository.");
  const full=REPOS[key],base="https://api.github.com/repos/"+full;
- const opts={headers:{accept:"application/vnd.github+json","user-agent":"Tumlio Public Repo Review","x-github-api-version":"2022-11-28"},redirect:"error",signal:AbortSignal.timeout(7000)};
+ const opts={headers:{accept:"application/vnd.github+json","user-agent":"Tumlio Public Repo Review","x-github-api-version":"2022-11-28"},redirect:"manual",signal:AbortSignal.timeout(7000)};
  const [meta,commits]=await Promise.all([network(base,opts),network(base+"/commits?per_page=3",opts)]);
  if(!meta.ok||!commits.ok)throw Error("GitHub did not return this public repository. Nothing was sent to AI.");
  const data=await meta.json(),recent=await commits.json();
