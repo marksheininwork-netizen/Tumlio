@@ -1,3 +1,4 @@
+import { LINEAR_READONLY_MCP, openLinearLoginPreview } from './linear-login-preview.mjs';
 import { mountSlackPilot } from './slack-pilot-ui.mjs';
 import { planned } from './connector-catalog.mjs';
 import { PROVIDERS } from './provider-catalog.mjs';
@@ -286,11 +287,21 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
   const button=make('button','Add '+labels[0]+' MCP');button.type='button';button.onclick=()=>{type.value='mcp';describe();value.value=endpoint;name.value=labels[0]+' MCP';save.click();};popular.append(button);
  }
  const describe=()=>{help.textContent=type.value==='github'?'Enter owner/repository. Preview reads three public commit titles from GitHub.':'Enter an HTTPS URL without passwords or tokens. Public MCP tool-list parameters are allowed.';value.placeholder=type.value==='github'?'owner/repository':'https://example.com';};type.onchange=describe;describe();
+ function startLinearPreview(){
+ notice.textContent='Opening Linear’s official sign-in preview. Stop before approving access.';
+ void openLinearLoginPreview(LINEAR_READONLY_MCP).catch(error=>{notice.textContent=error.message;});
+ }
+ value.addEventListener('input',()=>{if(type.value==='mcp'&&value.value.trim()===LINEAR_READONLY_MCP)save.textContent='Preview Linear sign-in';else save.textContent='Add connector';});
+ type.addEventListener('change',()=>value.dispatchEvent(new Event('input')));
  function render(){rows.replaceChildren();if(!items.length)rows.append(make('small','No custom connectors saved in this browser.'));
  items.forEach((item,i)=>{const box=make('section','','tc-plugin');box.append(make('strong',item.label),make('small',types[item.kind]+': '+item.value));const remove=make('button','Remove');remove.type='button';remove.setAttribute('aria-label','Remove '+item.label);remove.onclick=()=>{if(commit(items.filter((_,n)=>n!==i)))notice.textContent='Connector removed.';};
  if(item.kind==='app')box.append(link(item.value,'Open app'));
  if(item.kind==='mcp'){
-  if(!reviewed.has(item.value)||typeof runDocs!=='function'){
+  if(item.value===LINEAR_READONLY_MCP){
+   const launch=make('button','Preview official Linear sign-in');launch.type='button';launch.onclick=startLinearPreview;
+   box.append(make('small','Read-only sign-in preview. No account connection or data access. Stop before approving access.'),launch);
+  }
+  else if(!reviewed.has(item.value)||typeof runDocs!=='function'){
    box.append(make('small','Setup profile. To discover public tools directly from your browser, open the Lab.'),link('https://tumlio-mcp-lab.pages.dev/#url='+encodeURIComponent(item.value),'Open public MCP Lab'));
    if(item.value==='https://mcp.figma.com/mcp')box.append(make('small','For sign-in, use the Figma MCP identity test below.'));
    const state=make('p'),probe=make('button','Check compatibility');probe.type='button';state.setAttribute('role','status');
@@ -306,7 +317,8 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
  if(item.kind==='github'){const report=make('div');report.setAttribute('role','status');const go=make('button','Preview commits');go.type='button';go.onclick=async()=>{if(go.disabled)return;go.disabled=true;report.textContent='Loading public commits…';try{const result=await publicRepoPreview(item.value);report.replaceChildren();if(!result.length)report.textContent='No public commits to show.';for(const c of result){const entry=make('div');entry.append(link('https://github.com/'+item.value+'/commit/'+c.sha,c.title||c.sha.slice(0,7)));report.append(entry);}}catch(e){report.textContent=e.name==='AbortError'?'GitHub took too long. Try again.':e instanceof TypeError?'GitHub could not be reached. Try again.':e.message;}finally{go.disabled=false;}};box.append(go,report);mountPublicFileBrowser(box,item.value,putDraft);}
  box.append(remove);rows.append(box);});
  }
- save.onclick=()=>{const kind=type.value, v=check(kind,value.value);if(!v){notice.textContent=kind==='github'?'Enter a valid public GitHub owner/repository.':'Enter a plain HTTPS URL without credentials, query, or fragment.';return;}
+ save.onclick=()=>{const kind=type.value, v=check(kind,value.value);
+ if(kind==='mcp'&&value.value.trim()===LINEAR_READONLY_MCP){startLinearPreview();return;}if(!v){notice.textContent=kind==='github'?'Enter a valid public GitHub owner/repository.':'Enter a plain HTTPS URL without credentials, query, or fragment.';return;}
  if(items.length>=10||items.some(x=>x.kind===kind&&x.value.toLowerCase()===v.toLowerCase())){notice.textContent=items.length>=10?'This beta holds up to 10 connectors in this browser.':'That connector is already saved.';return;}
  if(commit([...items,{kind,value:v,label:name.value.trim()||v.slice(0,60)}])){value.value='';name.value='';notice.textContent='Connector saved in this browser.';}};
  if(!available)notice.textContent='The browser could not load the previous connector list.';
