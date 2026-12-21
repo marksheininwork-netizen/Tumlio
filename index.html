@@ -85,7 +85,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 <section aria-live="polite"></section>
 </template>
 <script type="module">
-import {mountWorkspace,workspaceRoute} from "/workspace-rail-d25f913.mjs";
+import {mountWorkspace,workspaceRoute} from "/workspace-my-business-01.mjs";
 // Set these to the public values from the Tumlio Supabase project.
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
@@ -241,7 +241,7 @@ function render(){
  main.replaceChildren(document.querySelector('template').content.cloneNode(true))
  const card=main.querySelector('section')
  if(!/^(signup|signin)(-email)?$/.test(page)){
-  card.innerHTML="<h2>Let's get started.</h2><p>Create an account or try the planner as a guest.</p>"+link('signup',entryLabel('account','Create an account'),'primary entry-action entry-primary')+link('signin',entryLabel('lock','Sign in'),'entry-action entry-secondary')+link('home',entryLabel('guest','Continue as guest'),'entry-action entry-guest')+'<p class="entry-terms">By continuing, you accept the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Use</a>.</p>'
+  card.innerHTML="<h2>Let's get started.</h2><p>Create an account or explore Tumlio as a guest.</p>"+link('signup',entryLabel('account','Create an account'),'primary entry-action entry-primary')+link('signin',entryLabel('lock','Sign in'),'entry-action entry-secondary')+link('home',entryLabel('guest','Continue as guest'),'entry-action entry-guest')+'<p class="entry-terms">By continuing, you accept the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Use</a>.</p>'
   return
  }
  const signup=page.startsWith('signup'), email=page.endsWith('-email')
