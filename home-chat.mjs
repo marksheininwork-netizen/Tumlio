@@ -1,4 +1,5 @@
 import { PROVIDERS } from './provider-catalog.mjs';
+const puterLab='https://tumlio-puter-ai.pages.dev/';
 const localLab='https://tumlio-local-ai.pages.dev/';
 const personalIds=new Set(['openai','openrouter']);
 const labels={setup:'Setup needed',evaluation:'Evaluation only',business:'Business connection',billing:'Billing required',pilot:'Private pilot'};
@@ -24,7 +25,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const input=make('textarea');input.id='tc-message';input.name='message';input.required=true;input.maxLength=4000;input.placeholder='Describe what you want to build…';
  const row=make('div','','tc-row');const picker=make('label','AI provider');picker.htmlFor='tc-provider';
  const select=make('select');select.id='tc-provider';select.setAttribute('aria-describedby','tc-provider-detail');
- const catalog=[{...PROVIDERS[0],name:'Tumlio Free · hosted'},{id:'openai',name:'My OpenAI API key'},{id:'openrouter',name:'My OpenRouter key · free models'},{id:'local',name:'Download AI · on this device'},...PROVIDERS.filter(p=>!['cloudflare','openrouter'].includes(p.id))];
+ const catalog=[{...PROVIDERS[0],name:'Tumlio Free · hosted'},{id:'openai',name:'My OpenAI API key'},{id:'openrouter',name:'My OpenRouter key · free models'},{id:'local',name:'Download AI · on this device'},{id:'puter',name:'My Puter account · personal allowance'},...PROVIDERS.filter(p=>!['cloudflare','openrouter'].includes(p.id))];
  for(const p of catalog){const o=make('option',p.name);o.value=p.id;select.append(o);}
  picker.append(select);
  const send=make('button','Send','tc-send');send.type='submit';send.disabled=true;
@@ -55,7 +56,9 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const describe=()=>{
   const p=catalog.find(x=>x.id===select.value)||catalog[0];
   const personal=personalIds.has(p.id);
-  controls.hidden=!personal||mode!=='pilot';localLink.hidden=p.id!=='local';
+  controls.hidden=!personal||mode!=='pilot';localLink.hidden=!['local','puter'].includes(p.id);
+  localLink.href=p.id==='puter'?puterLab:localLab;localLink.textContent=p.id==='puter'?'Open Puter chat':'Open on-device chat';
+  if(p.id==='puter'){detail.textContent='Opens a separate tab. Sign in with your own Puter account and use your own allowance. No API key is needed. Puter receives the prompts you send there.';send.disabled=true;retry.hidden=true;return;}
   consentLabel.hidden=p.id!=='openai';forget.hidden=!runtimeKeys.has(p.id);
   if(p.id==='local'){
    detail.textContent='Opens a separate tab. Download a small model once, then chat on this device. No account or API key. The model is for short drafts, not background tasks.';
@@ -92,7 +95,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  }
  status.textContent=mode==='demo'?'Preview: no messages are saved or sent to an AI.':mode==='pilot'?(pending?'A message from this chat is still saved and waiting for a plan.':'Private test only. Use fictional examples.'):(hasSession?'This signed-in account does not have private pilot access.':'Sign in with the authorized Tumlio account to use private chat.');
  if(mode==='demo')connectionList.prepend(make('small','These are setup links in this preview; no accounts will be linked here.'));
- for(const o of select.options){const p=catalog.find(x=>x.id===o.value);if(!personalIds.has(p.id)&&p.id!=='local')o.textContent=p.name+' · '+(p.id==='cloudflare'&&mode==='demo'?'demo':p.id==='cloudflare'&&mode==='pilot'?'connected':labels[p.state]);}
+ for(const o of select.options){const p=catalog.find(x=>x.id===o.value);if(!personalIds.has(p.id)&&!['local','puter'].includes(p.id))o.textContent=p.name+' · '+(p.id==='cloudflare'&&mode==='demo'?'demo':p.id==='cloudflare'&&mode==='pilot'?'connected':labels[p.state]);}
  describe();
  async function checkPlan(id){
   for(let i=0;i<8;i++){
