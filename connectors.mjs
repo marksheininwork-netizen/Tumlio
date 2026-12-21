@@ -20,12 +20,15 @@ const el=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;
 const button=text=>{const b=el('button',text);b.type='button';b.className='tc-send';return b;};
 const status=()=>{const p=el('p');p.className='tc-status';p.setAttribute('role','status');return p;};
 const anchor=(text,url)=>{const a=el('a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
-export function mountConnectors(root,{pilot=false}={}){
+export function mountConnectors(root,{pilot=false,runBrowserCheck}={}){
  const docs=el('section');docs.className='tc-plugin';docs.append(el('strong','Google Docs, Slides & Sheets'));
  if(!pilot){
   docs.append(el('small','Google Drive file creation is in private testing. Opening Google below does not share access with Tumlio.'));
  }else{
   docs.append(el('small','Connect Google only to create new files you name. This uses per-file Drive access, not your whole Drive. No file or token is sent to AI.'));
+  if(!globalThis.google?.accounts?.oauth2&&!document.querySelector('script[src="https://accounts.google.com/gsi/client"]')){
+   const sdk=el('script');sdk.src='https://accounts.google.com/gsi/client';sdk.async=true;document.head.append(sdk);
+  }
   const connect=button('Connect Google Drive'),clear=button('Forget Drive access for this tab');
   const label=el('label','New file name'),title=el('input');title.maxLength=120;title.placeholder='e.g. Wholewren project outline';label.append(title);const out=status();const actions=el('div');let token='',until=0,busy=false;
   const refresh=()=>{actions.hidden=!token;clear.hidden=!token;connect.disabled=busy;title.disabled=busy;};
@@ -71,5 +74,14 @@ export function mountConnectors(root,{pilot=false}={}){
  navigator.geolocation.getCurrentPosition(({coords})=>{where.textContent='Approximate coordinates: '+coords.latitude.toFixed(1)+', '+coords.longitude.toFixed(1)+'.';reset.hidden=false;detect.disabled=false;},()=>{where.textContent='Location is unavailable or permission wasn’t granted.';detect.disabled=false;},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
  };
  reset.onclick=()=>{where.textContent='Location cleared.';reset.hidden=true;};
- root.append(docs,alerts,location);
+ const browser=el('section');browser.className='tc-plugin';browser.append(el('strong','Cloud browser · public-site check'),el('small','Uses Kitesurf to load a supported public page in the cloud. No Google login, browser cookies, form submissions, or open-ended control. Limited private pilot.'));
+ if(pilot&&typeof runBrowserCheck==='function'){
+  const pick=el('select');pick.setAttribute('aria-label','Site to check');for(const [id,labelText] of [['wholewren','Wholewren home'],['tumlio','Tumlio welcome']]){const o=el('option',labelText);o.value=id;pick.append(o);}
+  const check=button('Run browser check'),feedback=status();browser.append(pick,check,feedback);
+  check.onclick=async()=>{check.disabled=true;pick.disabled=true;feedback.textContent='Cloud browser is loading the public page…';
+    try{const r=await runBrowserCheck(pick.value);feedback.textContent=(r.title||'Public page')+' · HTTP '+r.status+' · '+r.engine+'.';}
+    catch(e){feedback.textContent=e.message;}finally{check.disabled=false;pick.disabled=false;}
+  };
+ }
+ root.append(browser,docs,alerts,location);
 }

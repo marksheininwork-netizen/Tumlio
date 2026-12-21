@@ -13,7 +13,7 @@ const connectionRows=[
  ['GitHub','App installed on the private sandbox; chat does not open pull requests yet.','https://github.com/settings/apps/tumlio-website-pilot'],
  ['Gmail','Not connected. Open Gmail without granting Tumlio mailbox access.','https://mail.google.com/'],
  ['Google Contacts','Not connected. Open Contacts without sharing your address book.','https://contacts.google.com/'],
- ['Browser checks','Public-page rendering was tested separately. Tumlio cannot access your Chrome, and hosted checks are capped.','https://developers.cloudflare.com/browser-run/limits/']
+ ['Browser checks','The pilot checks selected public pages only. Tumlio cannot access your Chrome; cloud runs are capped.','https://developers.cloudflare.com/browser-run/limits/']
 ];
 export async function mountHomeChat(root,{getAccessToken}={}){
  const area=make('div','','tchat');
@@ -90,7 +90,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  window.addEventListener('pagehide',()=>{runtimeKeys.clear();keyField.value='';consent.checked=false;describe();},{once:true});
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
- mountConnectors(connectionList,{pilot:mode==='pilot'});
+ mountConnectors(connectionList,{pilot:mode==='pilot',runBrowserCheck:site=>call('browser-check',{method:'POST',body:{site}})});
  if(mode==='pilot'){
   const localKey='tumlio.private-pilot.thread';
   try{const prior=localStorage.getItem(localKey); if(/^[0-9a-f-]{36}$/i.test(prior||''))thread=prior; else localStorage.setItem(localKey,thread);}catch{}
