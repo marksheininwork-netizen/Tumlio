@@ -396,9 +396,9 @@ async function workspaceEntry(request,env,network=fetch){
  let outbound;
  try{outbound=workspacePayload({kind:v.kind,id:v.id},v.approval);}catch(e){return ok({error:e.message},400);}
  try{
-  const r=await network(outbound.url,{method:"POST",headers:{authorization:"Bearer "+v.googleToken,"content-type":"application/json",accept:"application/json, text/event-stream"},body:JSON.stringify(outbound.body),redirect:"manual",signal:AbortSignal.timeout(14000)});
+  const r=await network(outbound.url,{method:"POST",headers:{authorization:"Bearer "+v.googleToken,"content-type":"application/json",accept:"application/json, text/event-stream","mcp-protocol-version":"2026-07-28","accept-language":"en-US"},body:JSON.stringify(outbound.body),redirect:"manual",signal:AbortSignal.timeout(14000)});
   if(r.status===401||r.status===403)return ok({error:"Google did not authorize this file. Check the Workspace AI account and whether Google has shared this file with the pilot."},403);
-  if(!r.ok)return ok({error:"Google Workspace did not complete the request."},502);
+  if(!r.ok){const v=await r.json().catch(()=>({}));const raw=String(v.error?.message??"");const known=raw.match(/(?:MCP-Protocol-Version|protocol version|Accept header|Content-Type|OAuth client|request contains an invalid argument|API has not been used|not supported|client capability|API key|User project|method not found|invalid params|unsupported protocol|invalid_request)/i)?.[0];return ok({error:"Google Workspace did not complete the request (HTTP "+r.status+(known?"; "+known:"")+")."},502);}
   const x=await readBLResponse(r);
   if(x?.id!==outbound.body.id||x.error||x.result?.isError)return ok({error:v.approval?.choice==="DENY_ONCE"?"Access declined.":"Google did not confirm access to this file."},403);
   if(x.result?.resultType==="input_required"){const next=describeApproval(x.result);return ok({approval:next});}
