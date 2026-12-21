@@ -42,7 +42,7 @@ export function providerBridge(root,onChange){
  window.addEventListener('pagehide',dispose,{once:true});
  return {mount,select:p=>{active=p;update();},status:p=>frames.get(p),
   ask(p,prompt){
-   const s=frames.get(p);if(!s?.ready||s.pending||!s.frame.contentWindow||typeof prompt!=='string'||!prompt.trim()||prompt.length>4000)return Promise.reject(Error('Select a ready provider and a valid message.'));
+   const s=frames.get(p);if(!s?.ready||s.pending||!s.frame.contentWindow||typeof prompt!=='string'||!prompt.trim()||prompt.length>2400)return Promise.reject(Error('Select a ready provider and a valid message.'));
    return new Promise((resolve,reject)=>{
     const id=crypto.randomUUID(),timer=setTimeout(()=>{if(s.pending?.id===id){s.pending=null;reject(Error('The model took too long. Your draft is still here.'));}},120000);
     s.pending={id,timer,resolve,reject};

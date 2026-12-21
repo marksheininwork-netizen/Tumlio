@@ -233,6 +233,7 @@ export async function mountHomeChat(root,{getAccessToken,onWorkspaceView}={}){
   try{
    if(['local','puter'].includes(provider)){
     if(sourcedDraft){status.textContent='Clear the connector excerpt before sending to this model.';return;}
+    if(message.length>2400){status.textContent='This provider accepts up to 2,400 characters per message. Shorten the draft and try again.';return;}
     status.textContent=provider==='local'?'Generating on this device…':'Waiting for Puter…';
     const reply=await embedded.ask(provider,message);
     if(!area.isConnected)return;
