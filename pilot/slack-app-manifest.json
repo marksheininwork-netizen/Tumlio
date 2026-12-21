@@ -1,0 +1,28 @@
+{
+  "display_information": {
+    "name": "Tumlio Slack Read Pilot",
+    "description": "Read-only discovery for a selected Wholewren test channel."
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "Tumlio",
+      "always_online": false
+    }
+  },
+  "oauth_config": {
+    "redirect_urls": [
+      "https://tumlio.wholewren.com/oauth/slack/callback/"
+    ],
+    "scopes": {
+      "bot": [
+        "channels:read",
+        "channels:history"
+      ]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": true
+  }
+}
