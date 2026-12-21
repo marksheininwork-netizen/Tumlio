@@ -50,6 +50,15 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 .entry-action:active,.entry-action.entry-primary:active{transform:translateY(1px);box-shadow:inset 0 2px 5px #164d4233}
 .entry-action:active{background:#cbe7d8}.entry-action.entry-primary:active{background:#124c40}
 @media(prefers-reduced-motion:reduce){.entry-action{transition:none}.entry-action:hover,.entry-action:active,.entry-action.entry-primary:active{transform:none}}
+.entry-icon{width:19px;height:19px;position:static;display:inline-block;flex:0 0 19px;color:currentColor}
+.entry-action{gap:9px}
+.entry-auth .entry-action{border-radius:999px;min-height:46px;max-width:360px;margin:0 auto 11px}
+.entry-auth .google-entry{width:100%;max-width:360px;min-height:46px;margin:0 auto 11px}
+.entry-auth .google-entry:focus-within{outline:3px solid #247160;outline-offset:3px;border-radius:999px}
+.entry-auth .google-entry iframe{margin-inline:auto}
+.entry-auth form label{display:block}
+.entry-auth form input{background:#fff;border-color:#aacebf}
+.entry-auth form .entry-action{margin-block-start:8px}
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
@@ -73,6 +82,17 @@ const main = document.querySelector('main')
 const link = (path,label,style='') => '<a href="#'+path+'" class="'+style+'">'+label+'</a>'
 const useDirectGoogle = location.origin === 'https://tumlio.wholewren.com';
 const googleClientId = '35782599148-134pltipdct7lg0poc4h6fd5ecibii0i.apps.googleusercontent.com';
+const entryIcons={
+ account:'<circle cx="10" cy="7" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M19 7v6m-3-3h6"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
+ guest:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+ email:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
+ home:'<path d="m3 11 9-7 9 7M6 10v10h12V10m-8 10v-5h4v5"/>',
+ layers:'<rect x="4" y="7" width="13" height="13" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10"/>',
+ refresh:'<path d="M19.5 11a7.5 7.5 0 1 0-2 6.3m2-11.3v5.5h-5.5"/>',
+ key:'<circle cx="8" cy="10" r="4"/><path d="m11 13 7 7m-3-3 2.3-2.3m-.3 4.3 2-2"/>'
+};
+const entryLabel=(key,text)=>'<svg class="entry-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+entryIcons[key]+'</svg>'+text;
 let googleLibrary;
 function loadGoogle(){
  if(window.google?.accounts?.id)return Promise.resolve(window.google.accounts.id);
@@ -161,18 +181,19 @@ function render(){
  main.replaceChildren(document.querySelector('template').content.cloneNode(true))
  const card=main.querySelector('section')
  if(!/^(signup|signin)(-email)?$/.test(page)){
-  card.innerHTML="<h2>Let's get started.</h2><p>Create an account or try the planner as a guest.</p>"+link('signup','Create an account','primary entry-action entry-primary')+link('signin','Sign in','entry-action entry-secondary')+link('home','Continue as guest','entry-action entry-guest')+'<p class="entry-terms">By continuing, you accept the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Use</a>.</p>'
+  card.innerHTML="<h2>Let's get started.</h2><p>Create an account or try the planner as a guest.</p>"+link('signup',entryLabel('account','Create an account'),'primary entry-action entry-primary')+link('signin',entryLabel('lock','Sign in'),'entry-action entry-secondary')+link('home',entryLabel('guest','Continue as guest'),'entry-action entry-guest')+'<p class="entry-terms">By continuing, you accept the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Use</a>.</p>'
   return
  }
  const signup=page.startsWith('signup'), email=page.endsWith('-email')
  if(location.hostname.endsWith('.github.io')){
   card.innerHTML='<h2>Preview only</h2><p>Account sign-in needs Tumlio’s own secure website. You can still try the guest screen here.</p>'+link('home','Continue as guest','primary')+link('welcome','Back','link');return
  }
- const title=signup?'Create an account':'Sign in'
+ const title=signup?'Create an account':'Sign in';
+ card.classList.add('entry-auth');
  card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
- (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>' +'<button class="primary">Send code</button></form>':
- (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="primary" data-google>Continue with Google</button>')+link(page+'-email','Continue with email'))+
- '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome','Back','link')
+ (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>' +'<button class="primary entry-action entry-primary">'+entryLabel('email','Send code')+'</button></form>':
+ (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="entry-action entry-secondary" data-google>Continue with Google</button>')+link(page+'-email',entryLabel('email','Continue with email'),'entry-action entry-secondary'))+
+ '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome',entryLabel(email?'layers':'home','Back'),'entry-action entry-guest')
  const status=card.querySelector('small'), button=card.querySelector('button')
  if(callbackNotice){status.textContent=callbackNotice;callbackNotice=''}
  if(!email){
@@ -225,12 +246,12 @@ function render(){
    if(!card.isConnected)return
    identity=details
    form.innerHTML='<label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>'
-   button.textContent='Verify code'
+   button.innerHTML=entryLabel('key','Verify code')
    form.append(button)
    resend=document.createElement('button')
    resend.type='button'
-   resend.className='link'
-   resend.textContent='Resend code'
+   resend.className='entry-action entry-secondary'
+   resend.innerHTML=entryLabel('refresh','Resend code')
    form.append(resend)
    resend.onclick=async()=>{
     if(button.disabled)return
