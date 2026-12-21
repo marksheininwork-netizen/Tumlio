@@ -94,7 +94,14 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
  mountConnectors(connectionList,{pilot:mode==='pilot',hasSession,runBrowserCheck:(site,engine)=>call('browser-check',{method:'POST',body:{site,engine}}),runBrowserless:body=>call('browserless',{method:'POST',body})});
- if(mode==='pilot')mountCustomConnectors(connectionList);
+ if(mode==='pilot'){
+  const p=make('section','','tc-plugin'),state=make('p','Checking sandbox configuration…'),check=make('button','Verify private sandbox');
+  state.setAttribute('role','status');check.type='button';check.disabled=true;
+  p.append(make('strong','GitHub private sandbox · beta'),make('small','Checks only the repository metadata and token cleanup. No file reads, edits, or AI sharing.'),state,check);connectionList.append(p);
+  void call('github-sandbox',{method:'POST',body:{operation:'status'}}).then(r=>{state.textContent=r.ready?'Ready to verify.':'Credential setup needed.';check.disabled=!r.ready;}).catch(()=>{state.textContent='Sandbox verification is unavailable.';});
+  check.onclick=async()=>{if(check.disabled)return;check.disabled=true;state.textContent='Verifying with GitHub…';try{const r=await call('github-sandbox',{method:'POST',body:{operation:'verify'}});state.textContent=r.verified?'Verified: '+r.repo+' only. Temporary token revoked.':'GitHub did not confirm the sandbox.';}catch(e){state.textContent=e.message;}finally{check.disabled=false;}};
+  mountCustomConnectors(connectionList);
+ }
  if(mode==='pilot')void mountSlackPilot(connectionList,body=>call('slack',{method:'POST',body}));
  if(mode==='pilot')mountWorkspaceAI(connectionList,body=>call('workspace',{method:'POST',body}));
  if(mode==='pilot'){
