@@ -1,6 +1,8 @@
 
 import {mountHomeChat} from './home-chat.mjs?v=workspace-01';
 export const POLICY='2026-12-21';
+export const PROFILE_ROLLOUT='2026-12-21T19:25:00Z';
+export const needsSetup=(user,p=profileOf(user))=>Boolean(user&&(!p.accepted||!p.completed)&&(p.accepted||Date.parse(user.created_at)>=Date.parse(PROFILE_ROLLOUT)));
 export const services={
  github:['GitHub','Browse public repos and use the read-only private sandbox pilot.'],
  google:['Google Workspace','One connection for Drive, Docs, Slides, Gmail and Calendar. Broader access is pending Google review.'],
@@ -94,7 +96,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,onReady}){
   try{session=await getSession();}catch{failed=true;}
   if(turn!==routeCount||!shell.isConnected)return;
   const user=session?.user??null,uid=user?.id??null,p=profileOf(user);
-  if(page==='setup'||user&&(!p.accepted||!p.completed)){
+  if(page==='setup'||needsSetup(user,p)){
    if(page!=='setup'){location.hash='setup';return;}
    if(user&&p.accepted&&p.completed){location.hash='home';return;}
    document.title='Account setup · Tumlio';setup(p,user,p.accepted?2:1,failed);return;
