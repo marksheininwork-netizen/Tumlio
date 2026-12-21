@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect GitHub to Tumlio</title></head><body class="tumlio-ui tumlio-callback"><main><h1>Connect GitHub to Tumlio</h1><p id="message" role="status">Checking authorization…</p><a href="/#github">Back to Tumlio</a></main><script type="module">
+const q=new URLSearchParams(location.search),codes=q.getAll('code'),states=q.getAll('state');
+history.replaceState(null,'',location.pathname);
+const message=document.getElementById('message');
+const css=document.createElement('link');css.rel='stylesheet';css.href='/tumlio-theme.css?v=1';document.head.append(css);
+try{
+ if(q.has('error')||codes.length!==1||states.length!==1||!codes[0]||!states[0])throw Error('GitHub authorization did not finish. Return to Tumlio to try again.');
+ const [{createClient},{githubConnectRequest}]=await Promise.all([import('https://esm.sh/@supabase/supabase-js@2.105.0'),import('/github-account-selfserve-01.mjs')]);
+ const supabase=createClient("https://trilsfdntuzufruodxjv.supabase.co","sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm",{auth:{flowType:'pkce',detectSessionInUrl:false,experimental:{passkey:true}}});
+ const {data,error}=await supabase.auth.getSession();
+ if(error||!data?.session?.access_token)throw Error('Sign in to Tumlio, then connect GitHub again.');
+ const r=await githubConnectRequest(data.session.access_token,'finish',{code:codes[0],state:states[0]});
+ if(r.connected!==true)throw Error('GitHub did not confirm the connection.');
+ let dest='/#github';try{if(sessionStorage.getItem('tumlio.githubSetupReturn')==='yes')dest='/#setup';}catch{}
+ location.replace(dest);
+}catch(e){message.textContent=e instanceof TypeError?'Couldn’t reach GitHub. Return to Tumlio and try again.':e.message||'GitHub did not confirm the connection.';}
+</script></body></html>
