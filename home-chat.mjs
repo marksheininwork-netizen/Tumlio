@@ -33,11 +33,11 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  box.append(log,form,detail,status,connection);area.append(box,make('p','Tumlio never switches providers or enables paid usage automatically.','tc-note'));root.replaceChildren(area);
  const readToken=async()=>typeof getAccessToken==='function'?await getAccessToken():null;
  async function call(path,opts={}){
-  const token=await readToken();
+  const token=await readToken(); if(path==='config') hasSession=Boolean(token);
   const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(16000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Chat is not available here yet.');return d;
  }
- let mode='off',busy=false,thread=crypto.randomUUID();
+ let mode='off',busy=false,hasSession=false,thread=crypto.randomUUID();
  const apiOrigin=location.origin==='https://tumlio.wholewren.com'?'https://tumlio-planner-pilot.marksheininwork.workers.dev':'';
  const describe=()=>{
   const p=PROVIDERS.find(x=>x.id===select.value)||PROVIDERS[0];
@@ -54,7 +54,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
   try{const prior=localStorage.getItem(localKey); if(/^[0-9a-f-]{36}$/i.test(prior||''))thread=prior; else localStorage.setItem(localKey,thread);}catch{}
   try{const prior=await call('turns?thread='+encodeURIComponent(thread));for(const t of prior.turns||[]){add('You',t.input,'user');if(t.output)add('Tumlio',planText(t.output));}}catch{}
  }
- status.textContent=mode==='demo'?'Preview: no messages are saved or sent to an AI.':mode==='pilot'?'Private test only. Use fictional examples.':'Live chat needs the private pilot connection.';
+ status.textContent=mode==='demo'?'Preview: no messages are saved or sent to an AI.':mode==='pilot'?'Private test only. Use fictional examples.':(hasSession?'This signed-in account does not have private pilot access.':'Sign in with the authorized Tumlio account to use private chat.');
  if(mode==='demo')connectionList.prepend(make('small','These are setup links in this preview; no accounts will be linked here.'));
  for(const o of select.options){const p=PROVIDERS.find(x=>x.id===o.value);o.textContent=p.name+' · '+(p.id==='cloudflare'&&mode==='demo'?'demo':p.id==='cloudflare'&&mode==='pilot'?'connected':labels[p.state]);}
  describe();
