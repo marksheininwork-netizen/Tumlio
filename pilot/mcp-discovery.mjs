@@ -100,14 +100,14 @@ export async function inspectRemoteMcp(endpoint,network=fetch){
  if(!isReviewedMcpEndpoint(endpoint))return {status:"unreviewed",accountConnected:false};
  const p=registry[endpoint],signal=AbortSignal.timeout(12000);
  const headers={accept:"application/json, text/event-stream","user-agent":"Tumlio MCP discovery"};
- const challenge=await network(p.resource,{method:"POST",headers:{...headers,"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:protocol,capabilities:{},clientInfo:{name:"Tumlio",version:"0.2.0"}}}),redirect:"error",credentials:"omit",signal});
+ const challenge=await network(p.resource,{method:"POST",headers:{...headers,"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:protocol,capabilities:{},clientInfo:{name:"Tumlio",version:"0.2.0"}}}),redirect:"error",signal});
  const auth=challenge.headers.get("www-authenticate")||"";
  await challenge.body?.cancel().catch(()=>{});
  if(challenge.status!==401||challenge.redirected||!/^Bearer\b/i.test(auth)||auth.length>1800)throw fail();
  const rm=[...auth.matchAll(/\bresource_metadata\s*=\s*"([^"]+)"/gi)];
  if(rm.length!==1||rm[0][1]!==p.protectedMetadata)throw fail();
  const get=async(url)=>{
-  const response=await network(url,{method:"GET",headers:{...headers,accept:"application/json"},redirect:"error",credentials:"omit",signal});
+  const response=await network(url,{method:"GET",headers:{...headers,accept:"application/json"},redirect:"error",signal});
   if(response.status!==200||response.redirected||!/^application\/json\b/i.test(response.headers.get("content-type")||"")||!response.body)throw fail();
   const rd=response.body.getReader(), d=new TextDecoder();let size=0,txt="";
   try{for(;;){const {done,value}=await rd.read();if(done)break;size+=value.byteLength;if(size>20000)throw fail();txt+=d.decode(value,{stream:true});}txt+=d.decode();}
