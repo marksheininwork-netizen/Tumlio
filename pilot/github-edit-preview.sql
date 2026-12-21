@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS github_edit_preview (owner TEXT PRIMARY KEY,id TEXT NOT NULL,wrapped TEXT NOT NULL,expires_at INTEGER NOT NULL);
