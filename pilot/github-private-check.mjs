@@ -25,7 +25,8 @@ export async function verifyGitHubInstallation({env,approvedOperatorId,sessionUs
   const mint=await request(network,"/app/installations/"+INSTALLATION+"/access_tokens","POST",jwt,{repositories:["Tumlio-Pilot-Sandbox"],permissions:{contents:"read",metadata:"read"}});
   if(mint.status!==201)throw Error();
   const a=await mint.json();
-  if(!/^[A-Za-z0-9_]{20,512}$/.test(a.token||""))throw Error();
+  // GitHub installation tokens are opaque; reject only unsafe HTTP header values.
+  if(typeof a.token!=="string"||!(/^[!-~]{20,8192}$/).test(a.token))throw Error();
   token=a.token;
   const scopes=a.permissions||{},exp=Date.parse(a.expires_at);
   if(scopes.contents!=="read"||scopes.metadata!=="read"||Object.keys(scopes).some(k=>!["contents","metadata"].includes(k))||!Number.isFinite(exp)||exp<=now||exp>now+3700000)throw Error();
