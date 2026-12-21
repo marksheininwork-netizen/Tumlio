@@ -128,7 +128,7 @@ function render(){
  document.title=(home?'Home':page.startsWith('signup')?'Create account':page.startsWith('signin')?'Sign in':'Welcome')+' · Tumlio'
  if(home){
   main.innerHTML='<div style="padding:24px">Opening Home…</div>';
-  import('/home-chat.mjs').then(({mountHomeChat})=>{
+  import('/home-chat.mjs?v=10a4e07').then(({mountHomeChat})=>{
    if(location.hash!=='#home')return;
    return mountHomeChat(main,{getAccessToken:async()=>{
     try{if(currentTumlioSession?.access_token)return currentTumlioSession.access_token;const api=await auth();const {data}=await api.getSession();return data?.session?.access_token||null;}catch{return null;}
