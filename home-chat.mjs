@@ -1,4 +1,5 @@
 import { PROVIDERS } from './provider-catalog.mjs';
+import { mountWorkspaceAI } from './google-workspace.mjs';
 import { mountConnectors } from './connectors.mjs';
 const puterLab='https://tumlio-puter-ai.pages.dev/';
 const localLab='https://tumlio-local-ai.pages.dev/';
@@ -91,6 +92,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
  mountConnectors(connectionList,{pilot:mode==='pilot',hasSession,runBrowserCheck:site=>call('browser-check',{method:'POST',body:{site}}),runBrowserless:body=>call('browserless',{method:'POST',body})});
+ if(mode==='pilot')mountWorkspaceAI(connectionList,body=>call('workspace',{method:'POST',body}));
  if(mode==='pilot'){
   const localKey='tumlio.private-pilot.thread';
   try{const prior=localStorage.getItem(localKey); if(/^[0-9a-f-]{36}$/i.test(prior||''))thread=prior; else localStorage.setItem(localKey,thread);}catch{}
