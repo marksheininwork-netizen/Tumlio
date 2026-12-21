@@ -18,7 +18,7 @@ function hasToken(request,env){
 function short(s,n){ return typeof s==="string"?s.trim().slice(0,n):""; }
 function cleanPlan(value){
   const s=typeof value==="string"?value.trim().replace(/^```(?:json)?\s*|\s*```$/gi,""):"";
-  let p;try{p=JSON.parse(s);}catch{return null;}
+  let p;try{p=JSON.parse(s);}catch{const from=s.indexOf("{"),to=s.lastIndexOf("}");if(from<0||to<=from)return null;try{p=JSON.parse(s.slice(from,to+1));}catch{return null;}}
   if(!p||typeof p!=="object"||Array.isArray(p))return null;
   const v={...NO,title:short(p.title,120),goal:short(p.goal,420),question:short(p.question,300),
     steps:Array.isArray(p.steps)?p.steps.slice(0,6).map(x=>short(x,220)).filter(Boolean):[]};
@@ -45,9 +45,10 @@ async function processOne(env,id){
     const plan=cleanPlan(output);
     if(!plan)throw new Error("unusable_plan");
     await env.DB.prepare("UPDATE planner_turns SET status='ready',output=?,failure=NULL WHERE id=? AND attempted=?").bind(JSON.stringify(plan),id,now).run();
-  } catch {
-    // Retries are user-triggered. No alternate provider receives the message automatically.
-    await env.DB.prepare("UPDATE planner_turns SET status=CASE WHEN attempts>=3 THEN 'needs_review' ELSE 'queued' END,failure='AI unavailable or returned an invalid plan' WHERE id=? AND attempted=?").bind(id,now).run();
+  } catch (error) {
+    const status=Number(error?.status??error?.statusCode);
+    const reason=error?.message==="unusable_plan"?"AI returned an invalid plan":status===429?"AI quota is currently unavailable":status>=500&&status<600?"AI service temporarily unavailable":error instanceof TypeError?"AI runtime could not complete the request":"AI could not finish this attempt";
+    await env.DB.prepare("UPDATE planner_turns SET status=CASE WHEN attempts>=3 THEN 'needs_review' ELSE 'queued' END,failure=? WHERE id=? AND attempted=?").bind(reason,id,now).run();
   }
 }
 
