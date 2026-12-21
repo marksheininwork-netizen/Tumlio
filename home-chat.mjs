@@ -276,7 +276,9 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
  for(const [id,label] of Object.entries(types)){const opt=make('option',label);opt.value=id;type.append(opt);}
  name.maxLength=60;value.maxLength=300;
  for(const [label,control] of [['Connector type',type],['Display name (optional)',name],['Repository or HTTPS URL',value]]){const wrap=make('label',label);wrap.append(control);d.append(wrap);}
- const help=make('small'),popular=make('div');d.append(help,save,popular,notice,rows);root.append(d);
+ const help=make('small'),popular=make('div'),checkURL=make('a','Check MCP URL in Lab');checkURL.hidden=true;checkURL.target='_blank';checkURL.rel='noopener noreferrer'; d.append(help,save,checkURL,popular,notice,rows);root.append(d);
+ const refreshMcpLink=()=>{const target=type.value==='mcp'?customURL(value.value,true):null;checkURL.hidden=!target;if(target)checkURL.href='https://tumlio-mcp-lab.pages.dev/#url='+encodeURIComponent(target);else checkURL.removeAttribute('href');};
+ value.addEventListener('input',refreshMcpLink);type.addEventListener('change',refreshMcpLink);
  const docsURL='https://docs.mcp.cloudflare.com/mcp';
  const reviewed=new Map([[docsURL,['Cloudflare Docs','Pages deployment limits']],['https://learn.microsoft.com/api/mcp',['Microsoft Learn','Azure Functions plan overview']],['https://developers.openai.com/mcp',['OpenAI Developer Docs','Responses API text generation']],['https://mcp.deepwiki.com/mcp',['DeepWiki','octocat/Hello-World']],['https://mcp.context7.com/mcp',['Context7','React component props']]]);
  const key='tumlio.custom-connectors.local.v1',check=(kind,v)=>kind==='github'?publicRepoRef(v):customURL(v,kind==='mcp');let items=[],available=true;
@@ -302,7 +304,7 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
    box.append(make('small','Read-only sign-in preview. No account connection or data access. Stop before approving access.'),launch);
   }
   else if(!reviewed.has(item.value)||typeof runDocs!=='function'){
-   box.append(make('small','Setup profile. To discover public tools directly from your browser, open the Lab.'),link('https://tumlio-mcp-lab.pages.dev/#url='+encodeURIComponent(item.value),'Open public MCP Lab'));
+   box.append(make('small','Setup profile. To discover public tools directly from your browser, open the Lab.'),link('https://tumlio-mcp-lab.pages.dev/#url='+encodeURIComponent(item.value),'Check MCP URL in Lab'));
    if(item.value==='https://mcp.figma.com/mcp')box.append(make('small','For sign-in, use the Figma MCP identity test below.'));
    const state=make('p'),probe=make('button','Check compatibility');probe.type='button';state.setAttribute('role','status');
    if(typeof inspectMcp==='function')box.append(probe,state);
@@ -320,7 +322,7 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
  save.onclick=()=>{const kind=type.value, v=check(kind,value.value);
  if(kind==='mcp'&&value.value.trim()===LINEAR_READONLY_MCP){startLinearPreview();return;}if(!v){notice.textContent=kind==='github'?'Enter a valid public GitHub owner/repository.':'Enter a plain HTTPS URL without credentials, query, or fragment.';return;}
  if(items.length>=10||items.some(x=>x.kind===kind&&x.value.toLowerCase()===v.toLowerCase())){notice.textContent=items.length>=10?'This beta holds up to 10 connectors in this browser.':'That connector is already saved.';return;}
- if(commit([...items,{kind,value:v,label:name.value.trim()||v.slice(0,60)}])){value.value='';name.value='';notice.textContent='Connector saved in this browser.';}};
+ if(commit([...items,{kind,value:v,label:name.value.trim()||v.slice(0,60)}])){value.value='';name.value='';refreshMcpLink();notice.textContent='Setup saved, not connected. Use the connector’s check to verify it.';}};
  if(!available)notice.textContent='The browser could not load the previous connector list.';
  render();
 }
