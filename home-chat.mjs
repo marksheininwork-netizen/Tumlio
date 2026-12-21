@@ -34,10 +34,11 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const readToken=async()=>typeof getAccessToken==='function'?await getAccessToken():null;
  async function call(path,opts={}){
   const token=await readToken();
-  const r=await fetch('/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(16000)});
+  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(16000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Chat is not available here yet.');return d;
  }
  let mode='off',busy=false,thread=crypto.randomUUID();
+ const apiOrigin=location.origin==='https://tumlio.wholewren.com'?'https://tumlio-planner-pilot.marksheininwork.workers.dev':'';
  const describe=()=>{
   const p=PROVIDERS.find(x=>x.id===select.value)||PROVIDERS[0];
   const ready=p.id==='cloudflare'&&(mode==='demo'||mode==='pilot');
@@ -48,6 +49,11 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  select.onchange=()=>{status.textContent='';describe();};
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
+ if(mode==='pilot'){
+  const localKey='tumlio.private-pilot.thread';
+  try{const prior=localStorage.getItem(localKey); if(/^[0-9a-f-]{36}$/i.test(prior||''))thread=prior; else localStorage.setItem(localKey,thread);}catch{}
+  try{const prior=await call('turns?thread='+encodeURIComponent(thread));for(const t of prior.turns||[]){add('You',t.input,'user');if(t.output)add('Tumlio',planText(t.output));}}catch{}
+ }
  status.textContent=mode==='demo'?'Preview: no messages are saved or sent to an AI.':mode==='pilot'?'Private test only. Use fictional examples.':'Live chat needs the private pilot connection.';
  if(mode==='demo')connectionList.prepend(make('small','These are setup links in this preview; no accounts will be linked here.'));
  for(const o of select.options){const p=PROVIDERS.find(x=>x.id===o.value);o.textContent=p.name+' · '+(p.id==='cloudflare'&&mode==='demo'?'demo':p.id==='cloudflare'&&mode==='pilot'?'connected':labels[p.state]);}
