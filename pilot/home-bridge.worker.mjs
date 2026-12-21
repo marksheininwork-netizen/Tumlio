@@ -1,4 +1,5 @@
 // Private, single-operator Tumlio pilot.
+import {bufferOAuthPilot} from "./buffer-oauth-pilot.mjs";
 import {figmaOAuthPilot} from "./figma-oauth-pilot.mjs";
 import {vercelOAuthPilot} from "./vercel-oauth-pilot.mjs";
 import {searchOtherReviewedMcp} from "./public-mcp-catalog.mjs";
@@ -584,6 +585,26 @@ async function figmaMcpEntry(request,env,network){
 }
 
 
+async function bufferMcpEntry(request,env,network){
+ if(request.method!=="POST")return ok({error:"Use POST."},405);
+ if(!await authorized(request,env,network))return ok({error:"Buffer MCP is limited to the approved account."},403);
+ const data=await body(request);
+ if(!data||!["begin","finish"].includes(data.operation))return ok({error:"Choose a Buffer MCP action."},400);
+ try{
+  if(data.operation==="begin"){
+   if(data.acceptOneTimeRead!==true)return ok({error:"Confirm the one-time read-only test."},400);
+   const time=Date.now(),day=Math.floor(time/86400000);
+   await env.DB.prepare("CREATE TABLE IF NOT EXISTS buffer_mcp_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
+   const allowed=await env.DB.prepare("INSERT INTO buffer_mcp_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<6 AND last_run<=? RETURNING attempts").bind(day,time,time-5000).first();
+   if(!allowed)return ok({error:"Wait at least five seconds between sign-in requests. Six tries a day."},429);
+  }
+  const p=await bufferOAuthPilot(env,network,data.operation==='begin');
+  return ok(data.operation==="begin"?await p.begin(env.HOME_OPERATOR_ID):await p.finish(env.HOME_OPERATOR_ID,data));
+ }catch(e){const detail=typeof e?.diagnostic==="string"&&/^registration-[a-z0-9-]{1,60}$/.test(e.diagnostic)?e.diagnostic:e?.name==="TypeError"?"connection-transport":"connection-verification";return ok({error:"Buffer did not complete the one-time connection ("+detail+"). No account data was sent to AI."},409);}
+}
+
+
+
 async function homeEntry(request,env,ctx,network=fetch){
  const url=new URL(request.url);
  if(!url.pathname.startsWith("/api/home-chat/")) return legacyPilot.fetch(request,env,ctx);
@@ -595,7 +616,7 @@ async function homeEntry(request,env,ctx,network=fetch){
   if(target===AUTH_ORIGIN+"/auth/v1/user")return network(target,options);
   throw new Error("Unapproved host");
  };
- const r=url.pathname==="/api/home-chat/figma-mcp" ? await figmaMcpEntry(request,env,network) : url.pathname==="/api/home-chat/vercel-mcp" ? await vercelMcpEntry(request,env,network) : url.pathname==="/api/home-chat/mcp-discovery" ? await mcpDiscoveryEntry(request,env,network) : url.pathname==="/api/home-chat/docs-mcp" ? await docsMcpEntry(request,env,network) : url.pathname==="/api/home-chat/github-sandbox" ? await githubSandboxEntry(request,env,network) : url.pathname==="/api/home-chat/slack" ? await slackEntry(request,env,network) : url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
+ const r=url.pathname==="/api/home-chat/buffer-mcp" ? await bufferMcpEntry(request,env,network) : url.pathname==="/api/home-chat/figma-mcp" ? await figmaMcpEntry(request,env,network) : url.pathname==="/api/home-chat/vercel-mcp" ? await vercelMcpEntry(request,env,network) : url.pathname==="/api/home-chat/mcp-discovery" ? await mcpDiscoveryEntry(request,env,network) : url.pathname==="/api/home-chat/docs-mcp" ? await docsMcpEntry(request,env,network) : url.pathname==="/api/home-chat/github-sandbox" ? await githubSandboxEntry(request,env,network) : url.pathname==="/api/home-chat/slack" ? await slackEntry(request,env,network) : url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
  const headers=new Headers(r.headers);for(const [k,v] of Object.entries(PROXY_POLICY))headers.set(k,v);
  return new Response(r.body,{status:r.status,headers});
 }
