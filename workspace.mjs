@@ -1,6 +1,7 @@
 
 import {mountHomeChat} from './home-chat.mjs?v=workspace-01';
 import {mountPlanner} from './business-planner.mjs?v=business-01';
+import {mountGithubAccount} from './github-account-ui.mjs';
 export const POLICY='2026-12-21';
 export const PROFILE_ROLLOUT='2026-12-21T19:25:00Z';
 export const needsSetup=(user,p=profileOf(user))=>Boolean(user&&(!p.accepted||!p.completed)&&(p.accepted||Date.parse(user.created_at)>=Date.parse(PROFILE_ROLLOUT)));
@@ -98,7 +99,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
   }else if(step===2){
    const next=E('button','Continue to business planner','tw-button tw-primary');next.type='button';next.onclick=()=>{onboardingStage=3;void show('setup');};box.append(next);
    renderPasskeys?.(box,u);
-   box.append(publicRepoCard());
+   mountGithubAccount(box,{getAccessToken:async()=>{const s=await getSession();return s?.user?.id===u.id?s.access_token:null;}});
    for(const k of ['google','stripe']){
     const item=E('article','','tw-choice'),b=E('button','Connect '+services[k][0],'tw-button');
     b.disabled=true;b.type='button';
@@ -158,7 +159,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
   }else if(page==='ai'){
    const s=section('AI models','Choose a provider below. Home uses the same selection; paid providers are never selected automatically.');s.append(internal('home','Back to Home'));content.append(s);
   }else if(services[page]){
-   const s=section(services[page][0],services[page][1]);s.append(internal('connections','All connectors'));if(page==='github')s.append(internal('mcp','Browse a public repo under Custom MCP'));content.append(s);
+   const s=section(services[page][0],services[page][1]);s.append(internal('connections','All connectors'));if(page==='github'){mountGithubAccount(s,{getAccessToken:async()=>{const v=await getSession();return uid&&v?.user?.id===uid?v.access_token:null;}});s.append(internal('mcp','Browse a public repo under Custom MCP'));}content.append(s);
   }
   if(!host.hidden&&!started){
    started=true;
