@@ -49,9 +49,19 @@ async function testRemoteGitHubMcp(token,expected,network){
  if(matched.length!==1||tool.annotations?.readOnlyHint!==true||tool.annotations?.destructiveHint===true||!["owner","repo","path"].every(k=>arg?.properties?.[k]?.type==="string")||!Array.isArray(arg.required)||!arg.required.every(k=>["owner","repo","path"].includes(k)))throw Error("mcp-tool-policy");
  const response=await rpc("tools/call",{name:toolName,arguments:{owner,repo,path:"README.md"}});
  if(response.isError||!Array.isArray(response.content)||response.content.length>8)throw Error("mcp-file");
- const expectedURI=("repo://"+SANDBOX+"/contents/README.md").toLowerCase();
- const same=response.content.some(x=>x?.type==="resource"&&typeof x.resource?.uri==="string"&&x.resource.uri.toLowerCase()===expectedURI&&x.resource.text===expected);
- if(!same)throw Error("mcp-file-not-matched");
+ // The authenticated call is already pinned to owner, repository and README.md.
+ // GitHub exposes file bytes as a text resource or a success message with the Git blob SHA.
+ const sameText=v=>typeof v==="string"&&v.length<=2000&&v.replace(/\r\n/g,"\n").trimEnd()===expected.preview.replace(/\r\n/g,"\n").trimEnd();
+ const sameSha=v=>typeof v==="string"&&/^[a-fA-F0-9]{40}$/.test(v)&&v.toLowerCase()===expected.sha.toLowerCase();
+ const sameResource=response.content.some(x=>x?.type==="resource"&&sameText(x.resource?.text));
+ let sameReply=false;
+ for(const x of response.content){if(x?.type!=="text"||typeof x.text!=="string"||x.text.length>8192)continue;
+  if(sameText(x.text)||sameSha(/^successfully downloaded text file \(SHA: ([a-f0-9]{40})\)\.?$/i.exec(x.text.trim())?.[1])){sameReply=true;break;}
+  try{const j=JSON.parse(x.text),q=j?.content&&typeof j.content==="object"?j.content:j;
+   if(q?.path==="README.md"&&(sameSha(q.sha)||sameText(q.text)||(q.encoding==="base64"&&typeof q.content==="string"&&q.content.length<=2600&&sameText(new TextDecoder().decode(Uint8Array.from(atob(q.content.replace(/\s/g,"")),c=>c.charCodeAt(0))))))){sameReply=true;break;}
+  }catch{}
+ }
+ if(!sameResource&&!sameReply)throw Error("mcp-file-not-matched");
  return {verified:true,tool:toolName,path:"README.md",match:true};
 }
 export async function verifyGitHubInstallation({env,approvedOperatorId,sessionUserId,network=fetch,now=Date.now(),fileId,mcp=false}){
@@ -84,9 +94,9 @@ export async function verifyGitHubInstallation({env,approvedOperatorId,sessionUs
    if(bytes.length!==j.size)throw Error();
    const preview=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
    if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(preview))throw Error();
-   file={path,preview};
+   file={path,preview,...(mcp?{sha:j.sha}:{})};
   }
-  let mcpResult;if(mcp){try{mcpResult=await testRemoteGitHubMcp(token,file.preview,network);}catch(e){const err=typeof e?.message==="string"&&/^mcp-[a-z0-9-]{1,32}$/.test(e.message)?e.message:"mcp-response";mcpResult={verified:false,diagnostic:err};}}
+  let mcpResult;if(mcp){try{mcpResult=await testRemoteGitHubMcp(token,file,network);}catch(e){const err=typeof e?.message==="string"&&/^mcp-[a-z0-9-]{1,32}$/.test(e.message)?e.message:"mcp-response";mcpResult={verified:false,diagnostic:err};}}
   result={repo:SANDBOX,permissions:{contents:"read",metadata:"read"},verified:true,...(mcp?{mcp:mcpResult}:file?{file}:{})};
  }catch{}finally{
   if(token){try{revoked=(await request(network,"/installation/token","DELETE",token)).status===204;}catch{}}
