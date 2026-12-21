@@ -100,21 +100,6 @@ const field=(title,name,type='text',values=null,max=120)=>{
 };
 const clean=(v,n=120)=>typeof v==='string'?v.trim().slice(0,n):'';
 const options=xs=>xs.map(x=>[x,x]);
-+p.budget+'.',
- 'Propose the smallest first build. Give me ONE step at a time: exact page, button label, text to paste, expected result, and quick check. Do not assume I have authorized an account, granted access, purchased anything, or published.',
- 'Use fictional data. Ask before anything is sent, purchased, published or deleted. After I report the result, suggest the next smallest change.'].join('\n');
-}
-const el=(tag,t,c)=>{const n=document.createElement(tag);if(t)n.textContent=t;if(c)n.className=c;return n};
-const btn=(t,c='tw-button')=>{const b=el('button',t,c);b.type='button';return b};
-const field=(title,name,type='text',values=null,max=120)=>{
- const l=el('label',title,'tw-field'),i=el(values?'select':'input');i.name=name;
- if(values)for(const [v,t] of values){const o=el('option',t);o.value=v;i.append(o);}
- else{i.type=type;if(type==='text')i.maxLength=max;}
- l.append(i);return l;
-};
-const clean=(v,n=120)=>typeof v==='string'?v.trim().slice(0,n):'';
-const options=xs=>xs.map(x=>[x,x]);
-
 const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
 const goalChoices=[
  ['recurring','Recurring revenue (MRR / ARR)'],['one-time','One-time revenue'],
