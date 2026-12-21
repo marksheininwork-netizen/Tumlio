@@ -33,7 +33,7 @@ export async function callReviewedReadOnlyTool(provider, query, network=fetch){
   if(j?.jsonrpc!=="2.0"||j.id!==id||j.error||!j.result)throw fail(phase,"rpc");return j.result;
  };
  const info=await rpc("initialize",{protocolVersion:version,capabilities:{},clientInfo:{name:"Tumlio Public MCP",version:"0.2.0"}});
- if(!versions.has(info.protocolVersion)||!info.capabilities?.tools||!provider.serverNames.includes(info.serverInfo?.name))throw fail("initialize","identity");
+ if(!versions.has(info.protocolVersion)||!info.capabilities?.tools||(!provider.anyServerName&&!provider.serverNames.includes(info.serverInfo?.name)))throw fail("initialize","identity");
  version=info.protocolVersion;
  await rpc("notifications/initialized",undefined,true);
  const tools=await rpc("tools/list",{});
