@@ -86,7 +86,7 @@ export function plan(x,p){
 }
 export function promptFor(x,p){
  return ['Help me build a '+x.model.toLowerCase()+' for '+x.aud+'. My offer: '+x.offer+'.',
- 'Goal: '+describeGoal(p)+'. Time: '+p.hours+' hours/week. Maximum monthly budget: +'.',
+ 'Goal: '+describeGoal(p)+'. Time: '+p.hours+' hours/week. Maximum monthly budget: '+money(p.budget)+'.',
  'Propose the smallest first build. Give me ONE step at a time: exact page, button label, text to paste, expected result, and quick check. Do not assume I have authorized an account, granted access, purchased anything, or published.',
  'Use fictional data. Ask before anything is sent, purchased, published or deleted. After I report the result, suggest the next smallest change.'].join('\n');
 }
@@ -132,7 +132,7 @@ export function mountPlanner(root,{onComplete,onPlanReady}={}){
  let p=plannerDefaults(),index=0,selected,actionIndex=0,done=new Set(),copied=false,activeSave=false;
  const questionHeading=t=>{const h=el('h2',t);h.tabIndex=-1;return h;};
  const difficulty=x=>x.budget===null?'Estimate your time and costs before committing.':money(x.budget)+' estimated starting cost · '+x.hours+' hrs/week';
- const focus=h=>h.focus({preventScroll:true});
+ const focus=h=>h.focus();
  const heading=(t,n)=>{screen.replaceChildren();const h=questionHeading(t);screen.append(h);if(n)screen.append(el('p',n,'tw-note'));return h;};
  const actions=()=>el('div','','tw-plan-actions');
  function addHome(bar,label='Finish setup and go to Home'){
