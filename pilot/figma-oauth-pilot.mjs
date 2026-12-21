@@ -26,16 +26,20 @@ export async function figmaOAuthPilot(env,network=fetch,createClient=false){
   client=JSON.parse(dec.decode(opened));
  }else if(createClient){
   const r=await network(registration,{method:"POST",headers:{accept:"application/json","content-type":"application/json","user-agent":"Tumlio Figma MCP Pilot"},body:JSON.stringify({client_name:"Tumlio",client_uri:basePolicy.clientOrigin+"/",redirect_uris:[basePolicy.redirect],grant_types:["authorization_code"],response_types:["code"],token_endpoint_auth_method:"client_secret_post",scope:"mcp:connect"}),redirect:"manual",signal:AbortSignal.timeout(7000)});
-  if((r.status!==201&&r.status!==200)||!/^application\/json\b/i.test(r.headers.get("content-type")||"")||!r.body)throw Error("Figma did not register the OAuth client.");
+  if((r.status!==201&&r.status!==200)||!/^application\/json\b/i.test(r.headers.get("content-type")||"")||!r.body)throw Object.assign(Error("Figma did not register the OAuth client."),{diagnostic:"registration-http-"+r.status});
   const rd=r.body.getReader(),d=new TextDecoder();let size=0,txt="";
   try{for(;;){const {done,value}=await rd.read();if(done)break;size+=value.byteLength;if(size>20000)throw Error("Figma registration response too large.");txt+=d.decode(value,{stream:true});}txt+=d.decode();}finally{await rd.cancel().catch(()=>{});}
   const x=JSON.parse(txt); client={id:x.client_id,secret:x.client_secret};
-  if(!validClient(client)||x.token_endpoint_auth_method!=="client_secret_post"||!Array.isArray(x.redirect_uris)||x.redirect_uris.length!==1||x.redirect_uris[0]!==basePolicy.redirect||!Number.isInteger(x.client_secret_expires_at??0)||(x.client_secret_expires_at??0)<0)throw Error("Figma returned unexpected client metadata.");
+  if(!validClient(client))throw Object.assign(Error("Figma returned unexpected client metadata."),{diagnostic:"registration-client-shape"});
+  if(x.token_endpoint_auth_method!==undefined&&x.token_endpoint_auth_method!=="client_secret_post"&&x.token_endpoint_auth_method!=="client_secret_basic")throw Object.assign(Error("Figma returned unexpected client metadata."),{diagnostic:"registration-client-method"});
+  if(x.redirect_uris!==undefined&&(!Array.isArray(x.redirect_uris)||x.redirect_uris.length!==1||x.redirect_uris[0]!==basePolicy.redirect))throw Object.assign(Error("Figma returned unexpected client metadata."),{diagnostic:"registration-client-redirect"});
+  if(!Number.isInteger(x.client_secret_expires_at??0)||(x.client_secret_expires_at??0)<0)throw Object.assign(Error("Figma returned unexpected client metadata."),{diagnostic:"registration-client-expiry"});
+  client.method=x.token_endpoint_auth_method||"client_secret_post";
   const iv=crypto.getRandomValues(new Uint8Array(12));const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode("tumlio-figma-mcp-client-v1")},await key(),enc.encode(JSON.stringify(client)));
   await env.DB.prepare("INSERT INTO figma_mcp_registration (id,expires,iv,encrypted) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET expires=excluded.expires,iv=excluded.iv,encrypted=excluded.encrypted").bind(x.client_secret_expires_at??0,b64(iv),b64(encrypted)).run();
  }
  if(!validClient(client))throw Error("Figma did not register the OAuth client.");
- const policy={...basePolicy,clientId:client.id,clientSecret:client.secret};
+ const policy={...basePolicy,clientId:client.id,clientSecret:client.secret,clientMethod:client.method||"client_secret_post"};
 
  const store={
   async put(x){
@@ -70,7 +74,10 @@ export async function figmaOAuthPilot(env,network=fetch,createClient=false){
   });
  };
  const dispose=async(token)=>{
-  const r=await network(revocation,{method:"POST",headers:{accept:"application/json","content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({token,client_id:policy.clientId,client_secret:policy.clientSecret}),redirect:"manual",signal:AbortSignal.timeout(6000)});
+  const headers={accept:"application/json","content-type":"application/x-www-form-urlencoded"},body=new URLSearchParams({token});
+  if(policy.clientMethod==="client_secret_basic")headers.authorization="Basic "+btoa(encodeURIComponent(policy.clientId)+":"+encodeURIComponent(policy.clientSecret));
+  else{body.set("client_id",policy.clientId);body.set("client_secret",policy.clientSecret);}
+  const r=await network(revocation,{method:"POST",headers,body,redirect:"manual",signal:AbortSignal.timeout(6000)});
   return r.status===200||r.status===204;
  };
  const oauth=makeMcpOAuthHandoff({policy,store,network:exchange,disposeUnverified:dispose});
