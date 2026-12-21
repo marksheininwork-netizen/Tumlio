@@ -187,7 +187,7 @@ async function authorized(request,env,network){
  if(!/^Bearer [A-Za-z0-9._-]{30,8192}$/.test(bearer))return false;
  if(!validId(env.HOME_OPERATOR_ID)||!env.SUPABASE_PUBLISHABLE_KEY||!env.PILOT_TOKEN)return false;
  try{
-  const verified=await network(AUTH_ORIGIN+'/auth/v1/user',{headers:{authorization:bearer,apikey:env.SUPABASE_PUBLISHABLE_KEY},redirect:'error',signal:AbortSignal.timeout(6000)});
+  const verified=await network(AUTH_ORIGIN+'/auth/v1/user',{headers:{authorization:bearer,apikey:env.SUPABASE_PUBLISHABLE_KEY},redirect:'manual',signal:AbortSignal.timeout(6000)});
   if(!verified.ok)return false;
   const user=await verified.json();return user.id===env.HOME_OPERATOR_ID&&Boolean(user.email_confirmed_at);
  }catch{return false;}
@@ -224,7 +224,7 @@ export async function homeApi(request,env={},network=fetch){
 }
 async function relay(path,env,network,payload){
  try{
- const r=await network(PILOT_ORIGIN+path,{method:payload?'POST':'GET',headers:{authorization:'Bearer '+env.PILOT_TOKEN,...(payload?{'content-type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{}),redirect:'error',signal:AbortSignal.timeout(12000)});
+ const r=await network(PILOT_ORIGIN+path,{method:payload?'POST':'GET',headers:{authorization:'Bearer '+env.PILOT_TOKEN,...(payload?{'content-type':'application/json'}:{})},...(payload?{body:JSON.stringify(payload)}:{}),redirect:'manual',signal:AbortSignal.timeout(12000)});
  const v=await r.json();if(!r.ok)return ok({error:r.status===409?'One message is still waiting for a plan.':'The private pilot is unavailable.'},r.status===409?409:503);
  return ok(v,r.status);
  }catch{return ok({error:'The private pilot is unavailable.'},503);}
