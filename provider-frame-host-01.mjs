@@ -1,11 +1,12 @@
 
-const origin='https://tumlio-ai-bridge.pages.dev';
+const origins={puter:'https://tumlio-ai-bridge.pages.dev',local:'https://tumlio-device-bridge.pages.dev'};
 const types=new Set(['local','puter']);
 export function providerBridge(root,onChange){
  const frames=new Map();let active='';
  const update=()=>{for(const [p,s] of frames)s.frame.hidden=p!==active;root.hidden=!frames.has(active);};
  const mount=(p)=>{
   if(!types.has(p)||frames.has(p))return;
+  const origin=origins[p];
   const iframe=document.createElement('iframe');iframe.title=p==='local'?'On-device model setup':'Puter account setup';
   iframe.className='tc-provider-frame';iframe.referrerPolicy='no-referrer';
   iframe.setAttribute('sandbox',p==='puter'?'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox':'allow-scripts allow-same-origin');
@@ -16,11 +17,11 @@ export function providerBridge(root,onChange){
   root.append(iframe);update();onChange();
  };
  function receive(e){
-  if(e.origin!==origin||!root.isConnected)return;
+  if(!root.isConnected)return;
   const d=e.data;
   if(!d||typeof d!=='object'||!types.has(d.provider))return;
   const item=frames.get(d.provider);
-  if(!item||e.source!==item.frame.contentWindow||d.channel!==item.channel)return;
+  if(!item||e.origin!==origins[d.provider]||e.source!==item.frame.contentWindow||d.channel!==item.channel)return;
   if(d.type==='tumlio-ai:ready'){item.received=true;return;}
   if(d.type==='tumlio-ai:state'){
    item.received=true;item.ready=d.ready===true;
@@ -46,7 +47,7 @@ export function providerBridge(root,onChange){
    return new Promise((resolve,reject)=>{
     const id=crypto.randomUUID(),timer=setTimeout(()=>{if(s.pending?.id===id){s.pending=null;reject(Error('The model took too long. Your draft is still here.'));}},120000);
     s.pending={id,timer,resolve,reject};
-    s.frame.contentWindow.postMessage({type:'tumlio-ai:prompt',channel:s.channel,provider:p,id,prompt},origin);
+    s.frame.contentWindow.postMessage({type:'tumlio-ai:prompt',channel:s.channel,provider:p,id,prompt},origins[p]);
    });
   }
  };
