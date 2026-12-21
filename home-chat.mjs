@@ -1,4 +1,5 @@
 import { PROVIDERS } from './provider-catalog.mjs';
+import { mountConnectors } from './connectors.mjs';
 const puterLab='https://tumlio-puter-ai.pages.dev/';
 const localLab='https://tumlio-local-ai.pages.dev/';
 const personalIds=new Set(['openai','openrouter']);
@@ -10,8 +11,9 @@ const connectionRows=[
  ['Google sign-in','Connected on the live Tumlio site.','https://tumlio.wholewren.com/#signin'],
  ['Email codes','Connected on the live site.','https://tumlio.wholewren.com/#signin-email'],
  ['GitHub','App installed on the private sandbox; chat does not open pull requests yet.','https://github.com/settings/apps/tumlio-website-pilot'],
- ['Gmail','API enabled; no mailbox permission granted.','https://developers.google.com/workspace/gmail/api/auth/scopes'],
- ['Browser checks','Cloud browser verified separately; not yet a chat action.','https://developers.cloudflare.com/browser-run/']
+ ['Gmail','Not connected. Open Gmail without granting Tumlio mailbox access.','https://mail.google.com/'],
+ ['Google Contacts','Not connected. Open Contacts without sharing your address book.','https://contacts.google.com/'],
+ ['Browser checks','Public-page rendering was tested separately. Tumlio cannot access your Chrome, and hosted checks are capped.','https://developers.cloudflare.com/browser-run/limits/']
 ];
 export async function mountHomeChat(root,{getAccessToken}={}){
  const area=make('div','','tchat');
@@ -88,6 +90,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  window.addEventListener('pagehide',()=>{runtimeKeys.clear();keyField.value='';consent.checked=false;describe();},{once:true});
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
+ mountConnectors(connectionList,{pilot:mode==='pilot'});
  if(mode==='pilot'){
   const localKey='tumlio.private-pilot.thread';
   try{const prior=localStorage.getItem(localKey); if(/^[0-9a-f-]{36}$/i.test(prior||''))thread=prior; else localStorage.setItem(localKey,thread);}catch{}

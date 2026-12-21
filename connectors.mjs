@@ -1,0 +1,75 @@
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
+const GOOGLE_CLIENT='35782599148-134pltipdct7lg0poc4h6fd5ecibii0i.apps.googleusercontent.com';
+const TARGETS=Object.freeze({
+ docs:{name:'Google Doc',mime:'application/vnd.google-apps.document',base:'https://docs.google.com/document/d/'},
+ slides:{name:'Google Slides deck',mime:'application/vnd.google-apps.presentation',base:'https://docs.google.com/presentation/d/'},
+ sheets:{name:'Google Sheet',mime:'application/vnd.google-apps.spreadsheet',base:'https://docs.google.com/spreadsheets/d/'}
+});
+export async function makeGoogleFile(kind,title,token,network=fetch){
+ if(!Object.hasOwn(TARGETS,kind)||typeof title!=='string'||!title.trim()||title.length>120||!token)throw Error('Choose a file type and a name after connecting Google.');
+ const format=TARGETS[kind];
+ const r=await network('https://www.googleapis.com/drive/v3/files?fields=id,name',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({name:title.trim(),mimeType:format.mime}),redirect:'error',signal:AbortSignal.timeout(12000)});
+ const v=await r.json().catch(()=>({}));
+ if(r.status===401)throw Error('Google access expired. Reconnect and try again.');
+ if(r.status===403&&v.error?.details?.some(x=>x.reason==='SERVICE_DISABLED'))throw Error('The Google Drive API still needs to be enabled for Tumlio.');
+ if(r.status===403)throw Error('Google did not authorize file creation. Check the account and its Drive access.');
+ if(!r.ok||!(/^[a-zA-Z0-9_-]{10,250}$/.test(v.id||'')))throw Error('Google did not confirm a file. Check Drive before retrying.');
+ return {url:format.base+v.id+'/edit',name:format.name};
+}
+const el=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;return n;};
+const button=text=>{const b=el('button',text);b.type='button';b.className='tc-send';return b;};
+const status=()=>{const p=el('p');p.className='tc-status';p.setAttribute('role','status');return p;};
+const anchor=(text,url)=>{const a=el('a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
+export function mountConnectors(root,{pilot=false}={}){
+ const docs=el('section');docs.className='tc-plugin';docs.append(el('strong','Google Docs, Slides & Sheets'));
+ if(!pilot){
+  docs.append(el('small','Google Drive file creation is in private testing. Opening Google below does not share access with Tumlio.'));
+ }else{
+  docs.append(el('small','Connect Google only to create new files you name. This uses per-file Drive access, not your whole Drive. No file or token is sent to AI.'));
+  const connect=button('Connect Google Drive'),clear=button('Forget Drive access for this tab');
+  const label=el('label','New file name'),title=el('input');title.maxLength=120;title.placeholder='e.g. Wholewren project outline';label.append(title);const out=status();const actions=el('div');let token='',until=0,busy=false;
+  const refresh=()=>{actions.hidden=!token;clear.hidden=!token;connect.disabled=busy;title.disabled=busy;};
+  connect.onclick=()=>{
+   if(!globalThis.google?.accounts?.oauth2){out.textContent='Google sign-in is still loading. Try again in a moment.';return;}
+   out.textContent='Waiting for your Google permission…';
+   const api=google.accounts.oauth2;
+   const client=api.initTokenClient({client_id:GOOGLE_CLIENT,scope:DRIVE_SCOPE,include_granted_scopes:false,callback:r=>{
+    token='';until=0;
+    if(r.error||!r.access_token||!api.hasGrantedAllScopes(r,DRIVE_SCOPE)){out.textContent='Drive access was not granted.';refresh();return;}
+    token=r.access_token;until=Date.now()+Math.min(Number(r.expires_in)||3600,3600)*1000;out.textContent='Drive connected for this tab. Choose a file to create.';refresh();
+   },error_callback:()=>{out.textContent='The Google permission window did not finish.';}});
+   client.requestAccessToken({prompt:'select_account'});
+  };
+  clear.onclick=()=>{token='';until=0;out.textContent='Drive access cleared in this tab.';refresh();};
+  window.addEventListener('pagehide',()=>{token='';until=0;refresh();},{once:true});
+  actions.append(label);
+  for(const [kind,f] of Object.entries(TARGETS)){
+   const b=button('Create '+f.name);actions.append(b);
+   b.onclick=async()=>{if(busy)return;if(!token||Date.now()>=until){clear.click();out.textContent='Connect Drive again first.';return;}
+    if(!title.value.trim()){out.textContent='Enter a file name first.';title.focus();return;}
+    busy=true;refresh();out.textContent='Waiting for Google to confirm the new file…';
+    try{const item=await makeGoogleFile(kind,title.value,token);out.replaceChildren(document.createTextNode(item.name+' created. '),anchor('Open new file',item.url));title.value='';}
+    catch(e){out.textContent=e.message;}finally{busy=false;refresh();}
+   };
+  }
+  docs.append(connect,clear,actions,out);refresh();
+ }
+ const shortcuts=el('div');shortcuts.className='tc-plugin-links';shortcuts.append(anchor('Open Docs','https://docs.google.com/'),anchor('Open Slides','https://slides.google.com/'),anchor('Open Sheets','https://sheets.google.com/'));docs.append(shortcuts);
+ const alerts=el('section');alerts.className='tc-plugin';const test=button('Send test notification'),result=status();alerts.append(el('strong','Notifications'),el('small','Sends a test alert when you press the button. Scheduled alerts while Tumlio is closed are not connected.'),test,result);
+ test.onclick=async()=>{if(!('Notification' in window)||!('serviceWorker' in navigator)){result.textContent='Notifications are not available here. On iPhone, try opening Tumlio from your Home Screen.';return;}test.disabled=true;try{
+ const consent=await Notification.requestPermission();
+ if(consent!=='granted'){result.textContent='Notifications weren’t allowed. You can change that in browser settings.';return;}
+ await navigator.serviceWorker.register('/tumlio-alerts-sw.js',{scope:'/'});
+ const registration=await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(Error('timeout')),8000))]);
+ await registration.showNotification('Tumlio test notification',{body:'Notifications work on this device.',tag:'tumlio-test'});
+ result.textContent='Test notification sent to this device.';
+ }catch{result.textContent='This browser did not deliver the test notification.';}finally{test.disabled=false;}};
+ const location=el('section');location.className='tc-plugin';const detect=button('Show approximate location'),reset=button('Clear location'),where=status();reset.hidden=true;
+ const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||'unavailable';
+ location.append(el('strong','Location & time zone'),el('small','Device time zone: '+zone+'. If you opt in, approximate location is shown only in this tab. Tumlio does not save it or send it to AI.'),detect,reset,where);
+ detect.onclick=()=>{if(!navigator.geolocation){where.textContent='This browser cannot provide location.';return;}detect.disabled=true;where.textContent='Waiting for location permission…';
+ navigator.geolocation.getCurrentPosition(({coords})=>{where.textContent='Approximate coordinates: '+coords.latitude.toFixed(1)+', '+coords.longitude.toFixed(1)+'.';reset.hidden=false;detect.disabled=false;},()=>{where.textContent='Location is unavailable or permission wasn’t granted.';detect.disabled=false;},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
+ };
+ reset.onclick=()=>{where.textContent='Location cleared.';reset.hidden=true;};
+ root.append(docs,alerts,location);
+}
