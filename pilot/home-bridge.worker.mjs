@@ -1,4 +1,5 @@
 // Private, single-operator Tumlio pilot.
+import {searchOtherReviewedMcp} from "./public-mcp-catalog.mjs";
 import {inspectRemoteMcp} from "./mcp-discovery.mjs";
 import {searchApprovedMcpDocs} from "./docs-mcp.mjs";
 import {verifyGitHubInstallation} from "./github-private-check.mjs";
@@ -516,13 +517,15 @@ async function docsMcpEntry(request,env,network){
  if(request.method!=="POST")return ok({error:"Use POST."},405);
  if(!await authorized(request,env,network))return ok({error:"Docs MCP is limited to the approved account."},403);
  const data=await body(request);
- if(!data||Object.keys(data).length!==1||typeof data.query!=="string"||!data.query.trim()||data.query.length>160)return ok({error:"Enter a public docs question of up to 160 characters."},400);
+ if(!data||Object.keys(data).some(k=>!["query","endpoint"].includes(k))||typeof data.query!=="string"||!data.query.trim()||data.query.length>160)return ok({error:"Enter a public docs question of up to 160 characters."},400);
  try{
   const time=Date.now(),day=Math.floor(time/86400000);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS docs_mcp_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
   const allowed=await env.DB.prepare("INSERT INTO docs_mcp_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<15 AND last_run<=? RETURNING attempts").bind(day,time,time-5000).first();
   if(!allowed)return ok({error:"The docs beta allows 15 searches a day, at least five seconds apart."},429);
-  return ok(await searchApprovedMcpDocs({authorized:true,input:data,network}));
+  const endpoint=data.endpoint||"https://docs.mcp.cloudflare.com/mcp";
+  if(!["https://docs.mcp.cloudflare.com/mcp","https://learn.microsoft.com/api/mcp","https://developers.openai.com/mcp","https://mcp.deepwiki.com/mcp","https://mcp.context7.com/mcp"].includes(endpoint))return ok({error:"Choose a reviewed public MCP."},400);
+  return ok(endpoint==="https://docs.mcp.cloudflare.com/mcp"?await searchApprovedMcpDocs({authorized:true,input:{query:data.query},network}):await searchOtherReviewedMcp(endpoint,data.query,network));
  }catch(e){return ok({error:e.message==="Enter a short public docs search without secrets."?e.message:"The public docs MCP did not return a verified result."+(typeof e?.diagnostic==="string"&&/^[a-z0-9-]{1,60}$/.test(e.diagnostic)?" ("+e.diagnostic+")":"")},502);}
 }
 
