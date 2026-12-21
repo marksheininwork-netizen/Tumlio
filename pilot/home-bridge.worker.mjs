@@ -1,4 +1,5 @@
-// Private, single-operator Tumlio pilot. No Gmail, GitHub or browser privileges.
+// Private, single-operator Tumlio pilot.
+import {REPOS,summarizePublicRepo} from "./github-read.mjs";
 import {workspacePayload,describeApproval,extractWorkspaceText} from "./workspace-tools.mjs";
 const MODEL = "@cf/openai/gpt-oss-20b";
 const DAILY_REQUEST_LIMIT = 100;
@@ -408,6 +409,21 @@ async function workspaceEntry(request,env,network=fetch){
  }catch{return ok({error:"The Google response could not be verified. No content was sent to AI."},502);}
 }
 
+async function githubEntry(request,env,network){
+ if(request.method!=="POST")return ok({error:"Use POST."},405);
+ if(!await authorized(request,env,network))return ok({error:"This is a private GitHub pilot."},403);
+ const data=await body(request);
+ if(!data||typeof data.repo!=="string"||!Object.hasOwn(REPOS,data.repo))return ok({error:"Choose a listed public repository."},400);
+ if(env.LIVE_AI!=="yes"||!env.AI)return ok({error:"The hosted model is offline."},503);
+ try{
+  const time=Date.now(),day=time-time%86400000;
+  await env.DB.prepare(BUDGET).run();
+  const limit=await env.DB.prepare("INSERT INTO planner_budget(day,attempts) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts").bind(day,DAILY_REQUEST_LIMIT).first();
+  if(!limit)return ok({error:"Tumlio reached its free model limit."},429);
+  return ok(await summarizePublicRepo(data.repo,env,network));
+ }catch{return ok({error:"GitHub or the hosted model did not complete the review. No repository was modified."},502);}
+}
+
 async function homeEntry(request,env,ctx,network=fetch){
  const url=new URL(request.url);
  if(!url.pathname.startsWith("/api/home-chat/")) return legacyPilot.fetch(request,env,ctx);
@@ -419,7 +435,7 @@ async function homeEntry(request,env,ctx,network=fetch){
   if(target===AUTH_ORIGIN+"/auth/v1/user")return network(target,options);
   throw new Error("Unapproved host");
  };
- const r=url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
+ const r=url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
  const headers=new Headers(r.headers);for(const [k,v] of Object.entries(PROXY_POLICY))headers.set(k,v);
  return new Response(r.body,{status:r.status,headers});
 }

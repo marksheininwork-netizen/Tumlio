@@ -1,3 +1,4 @@
+import { planned } from './connector-catalog.mjs';
 import { PROVIDERS } from './provider-catalog.mjs';
 import { mountWorkspaceAI } from './google-workspace.mjs';
 import { mountConnectors } from './connectors.mjs';
@@ -11,7 +12,7 @@ function planText(p){if(!p)return '';return [p.title,p.goal,...(p.steps||[]).map
 const connectionRows=[
  ['Google sign-in','Connected on the live Tumlio site.','https://tumlio.wholewren.com/#signin'],
  ['Email codes','Connected on the live site.','https://tumlio.wholewren.com/#signin-email'],
- ['GitHub','App installed on the private sandbox; chat does not open pull requests yet.','https://github.com/settings/apps/tumlio-website-pilot'],
+ ['GitHub','Private sandbox app installed, but not connected to AI. Public review is available to the pilot account.','https://github.com/settings/apps/tumlio-website-pilot'],
  ['Gmail','Not connected. Open Gmail without granting Tumlio mailbox access.','https://mail.google.com/'],
  ['Google Contacts','Not connected. Open Contacts without sharing your address book.','https://contacts.google.com/'],
  ['Browser checks','The pilot checks selected public pages only. Tumlio cannot access your Chrome; cloud runs are capped.','https://developers.cloudflare.com/browser-run/limits/']
@@ -51,7 +52,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const readToken=async()=>typeof getAccessToken==='function'?await getAccessToken():null;
  async function call(path,opts={}){
   const token=await readToken(); if(path==='config') hasSession=Boolean(token);
-  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='browserless'?35000:path==='personal'?27000:16000)});
+  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='browserless'?35000:['personal','github'].includes(path)?27000:16000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Chat is not available here yet.');return d;
  }
  let mode='off',busy=false,hasSession=false,thread=crypto.randomUUID(),pending=null;
@@ -99,6 +100,23 @@ export async function mountHomeChat(root,{getAccessToken}={}){
   try{const prior=await call('turns?thread='+encodeURIComponent(thread));for(const t of prior.turns||[]){add('You',t.input,'user');if(t.output)add('Tumlio',planText(t.output));else if(t.status==='queued'||t.status==='running')pending=t.id;}}catch{}
  }
  status.textContent=mode==='demo'?'Preview: no messages are saved or sent to an AI.':mode==='pilot'?(pending?'A message from this chat is still saved and waiting for a plan.':'Private test only. Use fictional examples.'):(hasSession?'This signed-in account does not have private pilot access.':'Sign in with the authorized Tumlio account to use private chat.');
+ if(mode==='pilot'){
+  const github=make('div','','tc-link-row'),review=make('div');
+  review.append(make('strong','GitHub · public repo review'),make('small','Tumlio Free reads the latest three public commit headlines and summarizes them. It cannot change a repository or see private files.'));
+  const repoLabel=make('label','Public repo');repoLabel.htmlFor='tc-github-repo';
+  const repo=make('select');repo.id='tc-github-repo';
+  for(const [id,name] of [['breathe-easy','Breathe Easy'],['wholewren','Wholewren'],['friendly-fridge','Friendly Fridge']]){const opt=make('option',name);opt.value=id;repo.append(opt);}
+  const run=make('button','Review with AI','tc-send');run.type='button';
+  const report=make('div');report.setAttribute('role','status');
+  run.onclick=async()=>{if(run.disabled)return;run.disabled=true;report.textContent='Reading public GitHub commits…';try{
+   const r=await call('github',{method:'POST',body:{repo:repo.value}});
+   report.replaceChildren(make('p',r.summary),link(r.source+'/commit/'+r.head,'Verify latest commit'));
+   add('Tumlio · GitHub',r.summary);
+  }catch(e){report.textContent=e.message;}finally{run.disabled=false;}};
+  review.append(repoLabel,repo,run,report);github.append(review);connectionList.prepend(github);
+ }
+ const next=make('details','','tc-section');next.append(make('summary','Planned connections · not connected'));
+ const list=make('ul');for(const [service,scope] of planned)list.append(make('li',service+' · '+scope));next.append(list);connectionList.append(next);
  if(mode==='demo')connectionList.prepend(make('small','These are setup links in this preview; no accounts will be linked here.'));
  for(const o of select.options){const p=catalog.find(x=>x.id===o.value);if(!personalIds.has(p.id)&&!['local','puter'].includes(p.id))o.textContent=p.name+' · '+(p.id==='cloudflare'&&mode==='demo'?'demo':p.id==='cloudflare'&&mode==='pilot'?'connected':labels[p.state]);}
  describe();
