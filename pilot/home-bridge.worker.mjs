@@ -1,4 +1,5 @@
 // Private, single-operator Tumlio pilot.
+import {searchApprovedMcpDocs} from "./docs-mcp.mjs";
 import {verifyGitHubInstallation} from "./github-private-check.mjs";
 import {makeSlackPilot} from "./slack-pilot.mjs";
 import {REPOS,summarizePublicRepo} from "./github-read.mjs";
@@ -496,17 +497,32 @@ async function githubSandboxEntry(request,env,network){
  if(request.method!=="POST")return ok({error:"Use POST."},405);
  if(!await authorized(request,env,network))return ok({error:"Private GitHub pilot is limited to the approved account."},403);
  const data=await body(request);
- if(!data||!["status","verify"].includes(data.operation))return ok({error:"Choose a sandbox operation."},400);
+ if(!data||!["status","verify","preview"].includes(data.operation))return ok({error:"Choose a sandbox operation."},400);
  const ready=env.GITHUB_SANDBOX_VERIFIED_SETUP==="yes"&&Boolean(env.GITHUB_PILOT_CLIENT_ID)&&Boolean(env.GITHUB_PILOT_PKCS8);
  if(data.operation==="status")return ok({ready,access:"Selected sandbox only; metadata test; no files or writes."});
  if(!ready)return ok({error:"The GitHub sandbox key has not been configured."},409);
+ if(data.operation==="preview"&&!["readme","demo"].includes(data.file))return ok({error:"Choose a listed sandbox file."},400);
  try{
   const time=Date.now(),day=Math.floor(time/86400000);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS github_sandbox_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
   const allowed=await env.DB.prepare("INSERT INTO github_sandbox_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<5 AND last_run<=? RETURNING attempts").bind(day,time,time-20000).first();
   if(!allowed)return ok({error:"The sandbox verifier allows five tests a day, at least 20 seconds apart."},429);
-  return ok(await verifyGitHubInstallation({env,approvedOperatorId:env.HOME_OPERATOR_ID,sessionUserId:env.HOME_OPERATOR_ID,network,now:time}));
- }catch{return ok({error:"GitHub did not verify sandbox access and token cleanup. No repository files were read."},502);}
+  return ok(await verifyGitHubInstallation({env,approvedOperatorId:env.HOME_OPERATOR_ID,sessionUserId:env.HOME_OPERATOR_ID,network,now:time,...(data.operation==="preview"?{fileId:data.file}:{})}));
+ }catch{return ok({error:"GitHub could not confirm the requested sandbox result and token cleanup. No file was shared with AI."},502);}
+}
+
+async function docsMcpEntry(request,env,network){
+ if(request.method!=="POST")return ok({error:"Use POST."},405);
+ if(!await authorized(request,env,network))return ok({error:"Docs MCP is limited to the approved account."},403);
+ const data=await body(request);
+ if(!data||Object.keys(data).length!==1||typeof data.query!=="string"||!data.query.trim()||data.query.length>160)return ok({error:"Enter a public docs question of up to 160 characters."},400);
+ try{
+  const time=Date.now(),day=Math.floor(time/86400000);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS docs_mcp_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
+  const allowed=await env.DB.prepare("INSERT INTO docs_mcp_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<15 AND last_run<=? RETURNING attempts").bind(day,time,time-5000).first();
+  if(!allowed)return ok({error:"The docs beta allows 15 searches a day, at least five seconds apart."},429);
+  return ok(await searchApprovedMcpDocs({authorized:true,input:data,network}));
+ }catch(e){return ok({error:e.message==="Enter a short public docs search without secrets."?e.message:"The public docs MCP did not return a verified result."},502);}
 }
 
 async function homeEntry(request,env,ctx,network=fetch){
@@ -520,7 +536,7 @@ async function homeEntry(request,env,ctx,network=fetch){
   if(target===AUTH_ORIGIN+"/auth/v1/user")return network(target,options);
   throw new Error("Unapproved host");
  };
- const r=url.pathname==="/api/home-chat/github-sandbox" ? await githubSandboxEntry(request,env,network) : url.pathname==="/api/home-chat/slack" ? await slackEntry(request,env,network) : url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
+ const r=url.pathname==="/api/home-chat/docs-mcp" ? await docsMcpEntry(request,env,network) : url.pathname==="/api/home-chat/github-sandbox" ? await githubSandboxEntry(request,env,network) : url.pathname==="/api/home-chat/slack" ? await slackEntry(request,env,network) : url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
  const headers=new Headers(r.headers);for(const [k,v] of Object.entries(PROXY_POLICY))headers.set(k,v);
  return new Response(r.body,{status:r.status,headers});
 }
