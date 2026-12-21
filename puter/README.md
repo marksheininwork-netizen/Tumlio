@@ -1,0 +1,2 @@
+# Puter personal allowance pilot
+Draft only. Do not deploy or call Puter until an authorized adult reviews the applicable Puter developer terms, plan verification and prompt-data handling. Host on a separate origin from Tumlio auth or provider-key entry. Use only a fixed model, no automatic fallback or paid upgrade, and require explicit consent for each send. Verify auth popup, access scope, free allowance and quota behavior in Chrome with a fictional prompt before enabling. No developer account or App Center submission has been created.
