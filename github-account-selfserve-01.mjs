@@ -3,9 +3,11 @@ export function githubInstallUrl(raw){
 }
 const endpoint='https://tumlio-planner-pilot.marksheininwork.workers.dev/api/home-chat/github-connect';
 const node=(tag,t,c)=>{let n=document.createElement(tag);if(t)n.textContent=t;if(c)n.className=c;return n};
-export async function githubConnectRequest(accessToken,operation,params={}){
+export function githubEditRequest(accessToken,operation,params={}){return githubRequest(endpoint.replace(/github-connect$/,'github-editor'),accessToken,operation,params);}
+export function githubConnectRequest(accessToken,operation,params={}){return githubRequest(endpoint,accessToken,operation,params);}
+async function githubRequest(route,accessToken,operation,params){
  if(location.origin!=='https://tumlio.wholewren.com'||typeof accessToken!=='string'||!accessToken)throw Error('Sign in to Tumlio first.');
- const r=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{authorization:'Bearer '+accessToken,'content-type':'application/json'},body:JSON.stringify({...params,operation}),signal:AbortSignal.timeout(15000)});
+ const r=await fetch(route,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{authorization:'Bearer '+accessToken,'content-type':'application/json'},body:JSON.stringify({...params,operation}),signal:AbortSignal.timeout(15000)});
  if(!r.ok)throw Error(r.status===401?'Your Tumlio session expired. Sign in and try again.':r.status===404||r.status===503?'GitHub account linking is not available yet.':r.status===429?'Too many requests. Wait a minute and try again.':'GitHub did not confirm that step. Please try again.');
  return r.json();
 }
@@ -38,14 +40,14 @@ function mountEditUI(root,call,installationId,repository){
  root.append(heading,help,pathLabel,textLabel,preview,status,result);
 }
 
-export function mountGithubAccount(root,{getAccessToken,returnToSetup=false}){
+export function mountGithubAccount(root,{getAccessToken,returnToSetup=false,editor=false}){
  const box=node('article','','tw-choice'),status=node('p','Checking GitHub account linking…','tw-status');status.setAttribute('role','status');
  const connect=node('button','Connect GitHub account','tw-button'),view=node('button','Show selected repositories','tw-button'),forget=node('button','Disconnect from Tumlio','tw-button'),rows=node('ul');
  const install=node('a','Choose repositories on GitHub','tw-textlink');install.hidden=true;install.target='_blank';install.rel='noopener noreferrer';
  connect.type=view.type=forget.type='button';connect.hidden=view.hidden=forget.hidden=true;
- box.append(node('h2','GitHub account'),node('p','Connect only the repositories you choose in GitHub. When editing is enabled, Tumlio creates changes on a separate review branch only after you approve the preview.'),status,install,connect,view,forget,rows);root.append(box);
+ box.append(node('h2',editor?'GitHub editor pilot':'GitHub account'),node('p','Connect only the repositories you choose in GitHub. When editing is enabled, Tumlio creates changes on a separate review branch only after you approve the preview.'),status,install,connect,view,forget,rows);root.append(box);
  let permission='read';
- const call=async (op,p)=>githubConnectRequest(await getAccessToken(),op,p);
+ const call=async (op,p)=>(editor?githubEditRequest:githubConnectRequest)(await getAccessToken(),op,p);
  const showStatus=async()=>{try{const r=await call('status');if(!box.isConnected)return;
   const setup=githubInstallUrl(r.installUrl);install.hidden=!setup;if(setup)install.href=setup;else install.removeAttribute('href');
   permission=r.permission==='write'?'write':'read';
@@ -65,7 +67,7 @@ export function mountGithubAccount(root,{getAccessToken,returnToSetup=false}){
 
  connect.onclick=async()=>{if(connect.disabled)return;connect.disabled=true;try{
   const r=await call('begin'),url=new URL(r.authorizeUrl);if(url.origin!=='https://github.com'||url.pathname!=='/login/oauth/authorize'||url.username||url.password||url.hash)throw Error('GitHub did not return a valid authorization link.');
-  try{if(returnToSetup)sessionStorage.setItem('tumlio.githubSetupReturn','yes');else sessionStorage.removeItem('tumlio.githubSetupReturn');}catch{}
+  try{if(editor)sessionStorage.setItem('tumlio.githubEditorReturn','yes');else sessionStorage.removeItem('tumlio.githubEditorReturn');if(returnToSetup)sessionStorage.setItem('tumlio.githubSetupReturn','yes');else sessionStorage.removeItem('tumlio.githubSetupReturn');}catch{if(editor)throw Error('Turn on browser storage to connect the editor.');}
   location.assign(url.href);
  }catch(e){status.textContent=e.message;connect.disabled=false;}};
  view.onclick=async()=>{if(view.disabled||forget.disabled)return;view.disabled=forget.disabled=true;rows.replaceChildren();try{
