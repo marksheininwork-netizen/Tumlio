@@ -269,27 +269,52 @@ export async function personalChat(request, env, network=fetch){
 
 
 const BROWSER_TARGETS=Object.freeze({wholewren:"https://wholewren.com/",tumlio:"https://tumlio.wholewren.com/"});
+async function cappedBytes(response,max){
+ if(Number(response.headers.get("content-length"))>max||!response.body)throw Error("response size");
+ const reader=response.body.getReader(),chunks=[];let size=0;
+ try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max)throw Error("response size");chunks.push(value);}}
+ finally{await reader.cancel().catch(()=>{});}
+ const bytes=new Uint8Array(size);let cursor=0;for(const c of chunks){bytes.set(c,cursor);cursor+=c.length;}return bytes;
+}
+async function nextBrowserRun(env,time,fast){
+ const name=fast?"http_preview_quota":"browser_pilot_quota", day=Math.floor(time/86400000);
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS "+name+" (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
+ return env.DB.prepare("INSERT INTO "+name+"(day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<? AND last_run<=? RETURNING attempts").bind(day,time,fast?60:30,time-(fast?3000:12000)).first();
+}
 export async function browserCheck(request,env,network=fetch){
  if(request.method!=="POST")return ok({error:"Use POST."},405);
  if(request.headers.get("origin")!==HOME_SITE || !await authorized(request,env,network))return ok({error:"Browser checks are limited to the signed-in pilot."},403);
  const data=await body(request);
  if(!data||!Object.hasOwn(BROWSER_TARGETS,data.site))return ok({error:"Choose an approved public site."},400);
- const engine=data.engine??"kitesurf";
- if(!["kitesurf","chromium"].includes(engine))return ok({error:"Choose an available cloud browser."},400);
- if(!env.WEB_BROWSER?.quickAction)return ok({error:"The cloud browser is not connected."},503);
- const time=Date.now(),day=Math.floor(time/86400000);
+ const engine=data.engine??"kitesurf", fast=engine==="http", visual=engine==="visual";
+ if(!["kitesurf","chromium","http","visual"].includes(engine))return ok({error:"Choose an available option."},400);
+ if(!fast&&!env.WEB_BROWSER?.quickAction)return ok({error:"The cloud browser is not connected."},503);
  try{
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS browser_pilot_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
-  const allowed=await env.DB.prepare("INSERT INTO browser_pilot_quota(day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<30 AND last_run<=? RETURNING attempts").bind(day,time,time-12000).first();
-  if(!allowed)return ok({error:"Wait 12 seconds between checks. The private pilot allows 30 checks per UTC day."},429);
+  const allowed=await nextBrowserRun(env,Date.now(),fast);
+  if(!allowed)return ok({error:fast?"Wait 3 seconds between checks. The private HTTP pilot allows 60 checks per UTC day.":"Wait 12 seconds between checks. The private browser pilot allows 30 checks per UTC day."},429);
   const target=BROWSER_TARGETS[data.site];
-  const r=await env.WEB_BROWSER.quickAction("content",{url:target,...(engine==="kitesurf"?{browser:"kitesurf"}:{}),gotoOptions:{timeout:12000},allowRequestPattern:[data.site==="wholewren"?"^https://wholewren\\.com/":"^https://tumlio\\.wholewren\\.com/"]});
+  if(fast){
+   const r=await network(target,{method:"GET",redirect:"manual",headers:{Accept:"text/html"},signal:AbortSignal.timeout(6500)});
+   if(!r.ok||!/^text\/html\b/i.test(r.headers.get("content-type")||""))return ok({error:"The public HTTPS page did not return HTML. No browser fallback ran."},502);
+   const plain=new TextDecoder().decode(await cappedBytes(r,524288));
+   const title=short(plain.match(/<title[^>]*>([^<]{1,250})<\/title>/i)?.[1],150);
+   if(!title)return ok({error:"This public page did not return a title without JavaScript."},422);
+   return ok({title,status:r.status,engine:"Direct HTTPS · no browser minutes"});
+  }
+  const opts={url:target,...(engine==="kitesurf"?{browser:"kitesurf"}:{}),gotoOptions:{timeout:12000},allowRequestPattern:[data.site==="wholewren"?"^https://wholewren\\.com/":"^https://tumlio\\.wholewren\\.com/"]};
+  const r=await env.WEB_BROWSER.quickAction(visual?"screenshot":"content",visual?{...opts,viewport:{width:880,height:620},screenshotOptions:{type:"jpeg",quality:65,fullPage:false}}:opts);
   if(!r.ok)return ok({error:"The cloud browser could not load that page right now."},r.status===429?429:502);
-  const t=await r.text();let contents=t,statusCode=r.status;try{const envelope=JSON.parse(t);if(envelope.success===false)throw Error('render');if(typeof envelope.result==="string")contents=envelope.result;statusCode=Number(envelope.meta?.status??statusCode);}catch(e){if(e.message==="render")return ok({error:"The cloud browser could not load that page."},502);}
+  if(visual){
+   if(!/^image\/jpeg\b/i.test(r.headers.get("content-type")||""))return ok({error:"The browser did not return a JPEG preview."},502);
+   const bytes=await cappedBytes(r,500000);if(bytes.length<100||bytes[0]!==255||bytes[1]!==216)return ok({error:"The browser returned an invalid preview."},502);
+   let raw="";for(const b of bytes)raw+=String.fromCharCode(b);
+   return ok({title:data.site==="wholewren"?"Wholewren home":"Tumlio welcome",status:200,engine:"Cloudflare Chromium screenshot",image:btoa(raw)});
+  }
+  const t=new TextDecoder().decode(await cappedBytes(r,1048576));let contents=t,statusCode=r.status;try{const envelope=JSON.parse(t);if(envelope.success===false)throw Error('render');if(typeof envelope.result==="string")contents=envelope.result;statusCode=Number(envelope.meta?.status??statusCode);}catch(e){if(e.message==="render")return ok({error:"The cloud browser could not load that page."},502);}
   const title=short(contents.match(/<title[^>]*>([^<]{1,250})<\/title>/i)?.[1],150);
   if(!title||statusCode<200||statusCode>=400)return ok({error:"The browser did not find the expected public page."},502);
   return ok({title,status:statusCode,engine:engine==="kitesurf"?"Cloudflare Kitesurf":"Cloudflare Chromium"});
- }catch{return ok({error:"The cloud browser check timed out or is unavailable."},503);}
+ }catch{return ok({error:"The check timed out or returned an unsupported response. No fallback ran."},503);}
 }
 
 
