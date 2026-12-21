@@ -53,7 +53,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const readToken=async()=>typeof getAccessToken==='function'?await getAccessToken():null;
  async function call(path,opts={}){
   const token=await readToken(); if(path==='config') hasSession=Boolean(token);
-  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='browserless'?35000:['personal','github','github-sandbox','docs-mcp','vercel-mcp'].includes(path)?35000:16000)});
+  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='browserless'?35000:['personal','github','github-sandbox','docs-mcp','vercel-mcp','figma-mcp'].includes(path)?35000:16000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Chat is not available here yet.');return d;
  }
  let mode='off',busy=false,hasSession=false,thread=crypto.randomUUID(),pending=null;
@@ -116,6 +116,15 @@ export async function mountHomeChat(root,{getAccessToken}={}){
   const showError=e=>{state.textContent=e.message;start.disabled=false;};
   start.onclick=async()=>{if(start.disabled)return;start.disabled=true;state.textContent='Preparing Vercel sign-in…';try{const r=await call('vercel-mcp',{method:'POST',body:{operation:'begin',acceptOneTimeRead:true}});const u=new URL(r.authorizationUrl);if(u.origin!=='https://vercel.com'||u.pathname!=='/oauth/authorize')throw Error('Unexpected Vercel sign-in URL.');location.assign(u.href);}catch(e){showError(e);}};
   try{const saved=sessionStorage.getItem('tumlio.vercel.mcp.callback.v1');if(saved){sessionStorage.removeItem('tumlio.vercel.mcp.callback.v1');const value=JSON.parse(saved);if(value&&typeof value.state==='string'){connection.open=true;start.disabled=true;state.textContent='Verifying with Vercel…';void call('vercel-mcp',{method:'POST',body:{operation:'finish',state:value.state,code:value.code,issuer:value.issuer,error:value.error}}).then(r=>{start.disabled=false;state.textContent=r.status==='verified'?'Verified: Vercel sign-in and the selected workspace read passed. Temporary token revoked.':r.status==='cancelled'?'Vercel sign-in was cancelled.':r.signInVerified?('Sign-in passed; workspace read '+(r.liveReadVerified?'passed':'was not confirmed')+'; temporary token revocation '+(r.temporaryTokenRevoked?'confirmed.':'not confirmed.')):'Vercel did not confirm the one-time test.';}).catch(showError);}}}catch{}
+ }
+
+ if(mode==='pilot'){
+  const vp=make('section','','tc-plugin'),state=make('p'),start=make('button','Sign in to Figma for one read-only test');
+  state.setAttribute('role','status');start.type='button';
+  vp.append(make('strong','Figma MCP · one-time account test'),make('small','Figma handles sign-in. This one-time test checks account identity only and revokes the temporary token. It reads no design files, makes no edits, and shares nothing with AI. Review Figma’s permissions before allowing.'),start,state);connectionList.append(vp);
+  const showError=e=>{state.textContent=e.message;start.disabled=false;};
+  start.onclick=async()=>{if(start.disabled)return;start.disabled=true;state.textContent='Preparing Figma sign-in…';try{const r=await call('figma-mcp',{method:'POST',body:{operation:'begin',acceptOneTimeRead:true}});const u=new URL(r.authorizationUrl);if(u.origin!=='https://www.figma.com'||u.pathname!=='/oauth/mcp')throw Error('Unexpected Figma sign-in URL.');location.assign(u.href);}catch(e){showError(e);}};
+  try{const saved=sessionStorage.getItem('tumlio.figma.mcp.callback.v1');if(saved){sessionStorage.removeItem('tumlio.figma.mcp.callback.v1');const value=JSON.parse(saved);if(value&&typeof value.state==='string'){connection.open=true;start.disabled=true;state.textContent='Verifying with Figma…';void call('figma-mcp',{method:'POST',body:{operation:'finish',state:value.state,code:value.code,issuer:value.issuer,error:value.error}}).then(r=>{start.disabled=false;state.textContent=r.status==='verified'?'Verified: Figma sign-in and the identity check passed. Temporary token revoked.':r.status==='cancelled'?'Figma sign-in was cancelled.':r.signInVerified?('Sign-in passed; identity check '+(r.liveReadVerified?'passed':'was not confirmed')+'; temporary token revocation '+(r.temporaryTokenRevoked?'confirmed.':'not confirmed.')):'Figma did not confirm the one-time test.';}).catch(showError);}}}catch{}
  }
 
  if(mode==='pilot')void mountSlackPilot(connectionList,body=>call('slack',{method:'POST',body}));
@@ -191,8 +200,8 @@ export function publicRepoRef(value){
  const t=String(value).trim(); const match=t.match(/^(?:https:\/\/github\.com\/)?([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_][a-z0-9._-]{0,99})\/?$/i);
  if(!match)return null;return [match[1],match[2].replace(/\.git$/i,'')].join('/');
 }
-function customURL(value){
- try{const u=new URL(String(value).trim());if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.port||u.href.length>300)return null;return u.href;}catch{return null;}
+function customURL(value,allowToolList=false){
+ try{const u=new URL(String(value).trim());if(u.protocol!=='https:'||u.username||u.password||(u.search&&(!allowToolList||[...u.searchParams].length!==1||!u.searchParams.has('tools')||!/^[a-z0-9_,.-]{1,140}$/i.test(u.searchParams.get('tools'))))||u.hash||u.port||u.href.length>300)return null;return u.href;}catch{return null;}
 }
 async function publicRepoPreview(ref){
  const path=ref.split('/').map(encodeURIComponent).join('/');
@@ -260,20 +269,21 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
  const help=make('small'),popular=make('div');d.append(help,save,popular,notice,rows);root.append(d);
  const docsURL='https://docs.mcp.cloudflare.com/mcp';
  const reviewed=new Map([[docsURL,['Cloudflare Docs','Pages deployment limits']],['https://learn.microsoft.com/api/mcp',['Microsoft Learn','Azure Functions plan overview']],['https://developers.openai.com/mcp',['OpenAI Developer Docs','Responses API text generation']],['https://mcp.deepwiki.com/mcp',['DeepWiki','octocat/Hello-World']],['https://mcp.context7.com/mcp',['Context7','React component props']]]);
- const key='tumlio.custom-connectors.local.v1',check=(kind,v)=>kind==='github'?publicRepoRef(v):customURL(v);let items=[],available=true;
+ const key='tumlio.custom-connectors.local.v1',check=(kind,v)=>kind==='github'?publicRepoRef(v):customURL(v,kind==='mcp');let items=[],available=true;
  try{const parsed=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(parsed))items=parsed.slice(0,10).filter(x=>Object.hasOwn(types,x?.kind)&&typeof x.label==='string'&&x.label.length<=60&&check(x.kind,x.value)===x.value);}catch{available=false;}
  const commit=next=>{try{localStorage.setItem(key,JSON.stringify(next));items=next;render();return true;}catch{notice.textContent='Saving is unavailable in this browser.';return false;}};
  const validDocLink=value=>{try{return ['developers.cloudflare.com','learn.microsoft.com','developers.openai.com','platform.openai.com','deepwiki.com','context7.com'].includes(new URL(value).hostname)&&new URL(value).protocol==='https:';}catch{return false;}};
  for(const [endpoint,labels] of reviewed){
   const button=make('button','Add '+labels[0]+' MCP');button.type='button';button.onclick=()=>{type.value='mcp';describe();value.value=endpoint;name.value=labels[0]+' MCP';save.click();};popular.append(button);
  }
- const describe=()=>{help.textContent=type.value==='github'?'Enter owner/repository. Preview reads three public commit titles from GitHub.':'Enter an HTTPS URL without query parameters, passwords, or tokens.';value.placeholder=type.value==='github'?'owner/repository':'https://example.com';};type.onchange=describe;describe();
+ const describe=()=>{help.textContent=type.value==='github'?'Enter owner/repository. Preview reads three public commit titles from GitHub.':'Enter an HTTPS URL without passwords or tokens. Public MCP tool-list parameters are allowed.';value.placeholder=type.value==='github'?'owner/repository':'https://example.com';};type.onchange=describe;describe();
  function render(){rows.replaceChildren();if(!items.length)rows.append(make('small','No custom connectors saved in this browser.'));
  items.forEach((item,i)=>{const box=make('section','','tc-plugin');box.append(make('strong',item.label),make('small',types[item.kind]+': '+item.value));const remove=make('button','Remove');remove.type='button';remove.setAttribute('aria-label','Remove '+item.label);remove.onclick=()=>{if(commit(items.filter((_,n)=>n!==i)))notice.textContent='Connector removed.';};
  if(item.kind==='app')box.append(link(item.value,'Open app'));
  if(item.kind==='mcp'){
   if(!reviewed.has(item.value)||typeof runDocs!=='function'){
-   box.append(make('small','Setup profile. No sign-in or tools are enabled.'));
+   box.append(make('small','Setup profile. To discover public tools directly from your browser, open the Lab.'),link('https://tumlio-mcp-lab.pages.dev/#url='+encodeURIComponent(item.value),'Open public MCP Lab'));
+   if(item.value==='https://mcp.figma.com/mcp')box.append(make('small','For sign-in, use the Figma MCP identity test below.'));
    const state=make('p'),probe=make('button','Check compatibility');probe.type='button';state.setAttribute('role','status');
    if(typeof inspectMcp==='function')box.append(probe,state);
    probe.onclick=async()=>{if(probe.disabled)return;probe.disabled=true;state.textContent='Checking public compatibility only…';try{const r=await inspectMcp(item.value);state.textContent=r.status==='needs-consent'?r.provider+': '+r.authorization+' detected. Advertised scopes: '+r.scopes.join(', ')+'. Account not connected.':'This endpoint needs review before Tumlio makes a request.';}catch(e){state.textContent=e.message;}finally{probe.disabled=false;}};
