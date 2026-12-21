@@ -1,0 +1,7 @@
+# GitHub file-editing pilot
+
+Not deployed. Keep the read-only pilot's GitHub App unchanged. Before registering a separate public write app, use Contents: Read and write and Metadata: Read only; no Workflows, account, organization or other write permissions. Install only on a synthetic selected repository first. Use separate OAuth credentials and do not expose them in chat, source code, or browser storage. Set GITHUB_CONNECT_PERMISSION_MODE=write and GITHUB_CONNECT_WRITE_CONFIRMED=yes only after verifying permissions. Keep an operator-only gate for the first live test. Apply the existing GitHub connection tables and github-edit-preview.sql; generated approval rows are encrypted and keyed to the signed-in account.
+
+A human reviews the before/after text in the connector and explicitly creates a commit on a new review branch. No default-branch changes, deletes, workflow files, autonomous edits, PR merges, or other write operations. Expired/replayed approvals, a changed default branch, an unselected/all-repository installation, and symlinks are rejected. Approval is consumed before any Git write; immutable objects are created first, then the review branch in one create-ref operation.
+
+Before public enablement, test authorization, review branch, current permission reporting, two distinct Tumlio identities, an unselected repo, cancellation, expiry, provider revocation, and browser callback. Test branch protection/ruleset failures and make permission upgrades explicit. The current production read-only app is not upgraded by this branch.
