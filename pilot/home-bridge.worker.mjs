@@ -1,4 +1,5 @@
 // Private, single-operator Tumlio pilot.
+import {inspectRemoteMcp} from "./mcp-discovery.mjs";
 import {searchApprovedMcpDocs} from "./docs-mcp.mjs";
 import {verifyGitHubInstallation} from "./github-private-check.mjs";
 import {makeSlackPilot} from "./slack-pilot.mjs";
@@ -525,6 +526,21 @@ async function docsMcpEntry(request,env,network){
  }catch(e){return ok({error:e.message==="Enter a short public docs search without secrets."?e.message:"The public docs MCP did not return a verified result."+(typeof e?.diagnostic==="string"&&/^[a-z0-9-]{1,60}$/.test(e.diagnostic)?" ("+e.diagnostic+")":"")},502);}
 }
 
+async function mcpDiscoveryEntry(request,env,network){
+ if(request.method!=="POST")return ok({error:"Use POST."},405);
+ if(!await authorized(request,env,network))return ok({error:"MCP discovery is limited to the approved account."},403);
+ const data=await body(request);
+ if(!data||Object.keys(data).length!==1||typeof data.endpoint!=="string"||data.endpoint.length>230)return ok({error:"Choose a saved MCP profile."},400);
+ if(data.endpoint!=="https://mcp.ether.fi/mcp")return ok({status:"unreviewed"});
+ try{
+  const time=Date.now(),day=Math.floor(time/86400000);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS mcp_discovery_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
+  const allowed=await env.DB.prepare("INSERT INTO mcp_discovery_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<10 AND last_run<=? RETURNING attempts").bind(day,time,time-5000).first();
+  if(!allowed)return ok({error:"Discovery allows ten checks per day, five seconds apart."},429);
+  return ok(await inspectRemoteMcp(data.endpoint,network));
+ }catch{return ok({error:"The provider’s public OAuth challenge could not be verified. No sign-in or account access was attempted."},502);}
+}
+
 async function homeEntry(request,env,ctx,network=fetch){
  const url=new URL(request.url);
  if(!url.pathname.startsWith("/api/home-chat/")) return legacyPilot.fetch(request,env,ctx);
@@ -536,7 +552,7 @@ async function homeEntry(request,env,ctx,network=fetch){
   if(target===AUTH_ORIGIN+"/auth/v1/user")return network(target,options);
   throw new Error("Unapproved host");
  };
- const r=url.pathname==="/api/home-chat/docs-mcp" ? await docsMcpEntry(request,env,network) : url.pathname==="/api/home-chat/github-sandbox" ? await githubSandboxEntry(request,env,network) : url.pathname==="/api/home-chat/slack" ? await slackEntry(request,env,network) : url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
+ const r=url.pathname==="/api/home-chat/mcp-discovery" ? await mcpDiscoveryEntry(request,env,network) : url.pathname==="/api/home-chat/docs-mcp" ? await docsMcpEntry(request,env,network) : url.pathname==="/api/home-chat/github-sandbox" ? await githubSandboxEntry(request,env,network) : url.pathname==="/api/home-chat/slack" ? await slackEntry(request,env,network) : url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
  const headers=new Headers(r.headers);for(const [k,v] of Object.entries(PROXY_POLICY))headers.set(k,v);
  return new Response(r.body,{status:r.status,headers});
 }
