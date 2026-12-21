@@ -12,8 +12,10 @@ const exactHttps=value=>{let u;try{u=new URL(value);}catch{throw Error("Invalid 
 function validatePolicy(p){
  if(!p||!validActor(p.id)||!Array.isArray(p.scopes)||!p.scopes.length||p.scopes.some(x=>!validScope(x)))throw Error("Invalid reviewed OAuth policy.");
  const issuer=exactHttps(p.issuer), auth=exactHttps(p.authorize), token=exactHttps(p.token);
- const client=exactHttps(p.clientId), redirect=exactHttps(p.redirect), resource=exactHttps(p.resource);
- if(auth.origin!==issuer.origin||token.origin!==(p.tokenOrigin||issuer.origin)||redirect.origin!==client.origin)throw Error("Invalid reviewed OAuth policy.");
+ const redirect=exactHttps(p.redirect),resource=exactHttps(p.resource);
+ const client=p.confidential?{href:p.clientId,origin:exactHttps(p.clientOrigin).origin}:exactHttps(p.clientId);
+ if(p.confidential&&(!/^[A-Za-z0-9._-]{8,240}$/.test(p.clientId||"")||typeof p.clientSecret!=="string"||!(/^[!-~]{12,1000}$/).test(p.clientSecret)))throw Error("Invalid reviewed OAuth policy.");
+ if(auth.origin!==(p.authorizeOrigin||issuer.origin)||token.origin!==(p.tokenOrigin||issuer.origin)||redirect.origin!==client.origin)throw Error("Invalid reviewed OAuth policy.");
  return {issuer,auth,token,client,redirect,resource};
 }
 export function makeMcpOAuthHandoff({policy,store,network=fetch,now=Date.now,disposeUnverified}){
@@ -37,6 +39,7 @@ export function makeMcpOAuthHandoff({policy,store,network=fetch,now=Date.now,dis
   if(error)return {status:"cancelled"};
   if(typeof code!=="string"||!(/^[!-~]{1,2000}$/).test(code))throw Error("Invalid authorization code.");
   const body=new URLSearchParams({grant_type:"authorization_code",code,client_id:urls.client.href,redirect_uri:urls.redirect.href,resource:urls.resource.href,code_verifier:grant.verifier});
+  if(policy.confidential)body.set("client_secret",policy.clientSecret);
   const response=await network(urls.token.href,{method:"POST",headers:{accept:"application/json","content-type":"application/x-www-form-urlencoded"},body,redirect:"manual",signal:AbortSignal.timeout(7000)});
   if(!response.ok||response.redirected||response.status!==200||!/^application\/json\b/i.test(response.headers.get("content-type")||"")||!response.body)throw Error("OAuth exchange could not be verified.");
   const rd=response.body.getReader(),d=new TextDecoder();let size=0,txt="";
