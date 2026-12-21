@@ -1,21 +1,22 @@
 const ENDPOINT="https://docs.mcp.cloudflare.com/mcp";
 const NAME="search_cloudflare_documentation";
 const VERSION="2025-11-25";
-const fail=()=>new Error("Cloudflare docs connection did not return a valid result.");
+const fail=(code="invalid")=>Object.assign(new Error("Cloudflare docs connection did not return a valid result."),{diagnostic:code});
 export async function searchApprovedMcpDocs({authorized=false,input,network=fetch}={}) {
  if(authorized!==true)throw new Error("Docs MCP is not enabled for this account.");
  if(!input||typeof input!=="object"||Object.keys(input).length!==1||typeof input.query!=="string")throw new Error("Enter a public docs search.");
  const query=input.query.trim();
  if(!query||query.length>160||!/^[\p{L}\p{N} .?'-]+$/u.test(query)||/\b(?:ghp_|github_pat_|sk-|api key|private key|password|token value|bearer)\b/i.test(query))throw new Error("Enter a short public docs search without secrets.");
  const signal=AbortSignal.timeout(12000);
- let session, n=0;
+ let session, n=0, phase="initialize";
  const rpc=async(method,params,notify=false)=>{
+  phase=({initialize:"initialize","notifications/initialized":"notification","tools/list":"discovery","tools/call":"search"})[method];
   const id=notify?undefined:++n;
-  const r=await network(ENDPOINT,{method:"POST",redirect:"error",credentials:"omit",signal,
-   headers:{"content-type":"application/json","accept":"application/json, text/event-stream",...(n>1||notify?{"mcp-protocol-version":VERSION}:{}),...(session?{"mcp-session-id":session}:{})},
+  const r=await network(ENDPOINT,{method:"POST",redirect:"manual",signal,
+   headers:{"content-type":"application/json","accept":"application/json, text/event-stream","user-agent":"Tumlio Public Docs MCP",...(n>1||notify?{"mcp-protocol-version":VERSION}:{}),...(session?{"mcp-session-id":session}:{})},
    body:JSON.stringify({jsonrpc:"2.0",id,method,params})});
-  if(!r.ok||r.redirected)throw fail();
-  if(notify){if(r.status!==202&&r.status!==204)throw fail();return;}
+  if(!r.ok||r.redirected)throw fail(phase+"-http-"+r.status);
+  if(notify){if(r.status!==202&&r.status!==204)throw fail("notification-status-"+r.status);return;}
   if(method==="initialize"){
    const received=r.headers.get("mcp-session-id");
    if(received&&!/^[!-~]{1,256}$/.test(received))throw fail();session=received;
@@ -48,5 +49,5 @@ export async function searchApprovedMcpDocs({authorized=false,input,network=fetc
    u.search="";hits.push({url:u.href,title:plain(item.title,120),excerpt:plain(item.text,600)});if(hits.length===3)break;
   }
   return {provider:"Cloudflare public docs",sourceType:"untrusted-public-text",hits};
- }catch{throw fail();}
+ }catch(e){throw fail(e?.diagnostic&&e.diagnostic!=="invalid"?e.diagnostic:phase+"-"+(e?.name==="TimeoutError"?"timeout":e?.name==="TypeError"?"transport":"invalid"));}
 }
