@@ -11,7 +11,7 @@ export const services={
  slack:['Slack','Selected channels only. No sending.'],
  browser:['Browser tools','Public-page checks and bring-your-own browser options.'],
 };
-export const pages={home:'Home',planner:'Business planner',connections:'Connectors',mcp:'Custom MCP',ai:'AI models',profile:'Profile',cookies:'Cookies',...Object.fromEntries(Object.entries(services).map(([k,v])=>[k,v[0]]))};
+export const pages={home:'Home',planner:'Business planner',connections:'Connectors',mcp:'Custom MCP',ai:'AI models',profile:'Profile',help:'Help',cookies:'Cookies',...Object.fromEntries(Object.entries(services).map(([k,v])=>[k,v[0]]))};
 export const workspaceRoute=p=>Object.hasOwn(pages,p)||p==='setup';
 export function profileOf(user){
  const m=user?.user_metadata||{},p=m.tumlio_profile||{};
@@ -54,14 +54,39 @@ function profileForm(p,requiredPolicies,save){
  };
  return f;
 }
+
+const iconPaths={
+ brand:'<rect x="3" y="14" width="5" height="7" rx="1.4"/><rect x="9.5" y="9.5" width="5" height="11.5" rx="1.4"/><rect x="16" y="4" width="5" height="17" rx="1.4"/>',
+ home:'<path d="M3 10.5 12 3l9 7.5M5.5 9v11.5h13V9M9 20.5V15a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5.5"/>',
+ planner:'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.3 12 1.4 1.5 2.5-2.9m1.3 2.3h2.7m-7.5 4h7.5"/>',
+ connections:'<path d="m10 14 4-4m-5 5-1 1a3.5 3.5 0 0 1-5-5l3.5-3.5a3.5 3.5 0 0 1 5 0m3.5 1.5 1-1a3.5 3.5 0 0 1 5 5l-3.5 3.5a3.5 3.5 0 0 1-5 0"/>',
+ browser:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M6 7h.01m2.5 0h.01m2.5 0h.01m.5 9v-3l4 1.8-2 .6-.7 1.6z"/>',
+ mcp:'<path d="M9 6V3m6 3V3M7 6h10v3a5 5 0 0 1-5 5h0a5 5 0 0 1-5-5V6Zm5 8v4a3 3 0 0 0 3 3h2"/>',
+ ai:'<path d="m12 2.8 1.9 5.3 5.3 1.9-5.3 1.9-1.9 5.3-1.9-5.3L4.8 10l5.3-1.9zm6.2 12.5.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+ profile:'<circle cx="12" cy="8" r="3.3"/><path d="M5.5 20v-1.6a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5V20"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.1a2.6 2.6 0 1 1 4.9 1.2c-.6.8-2.4 1.3-2.4 3m0 2.7h.01"/>'
+};
+function railIcon(key){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'24',height:'24',fill:'none',stroke:'currentColor','stroke-width':'1.65','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'tw-rail-icon'}))svg.setAttribute(k,v);
+ svg.innerHTML=iconPaths[key];
+ return svg;
+}
 export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasskeys,onReady}){
- const shell=E('div','','tw-shell'), rail=E('div','','tw-rail'),nav=E('nav','','tw-nav'),view=E('div','','tw-view');
- nav.setAttribute('aria-label','Workspace');const brand=internal('home','Tumlio','tw-brand');
- const icons={home:'▦',planner:'▤',connections:'◉',mcp:'◇',ai:'✧',profile:'◎',cookies:'◌'};
- const navLinks={};for(const k of ['home','planner','connections','mcp','ai','profile']){
-  const a=internal(k,'','tw-navlink');const icon=E('b',icons[k]);icon.setAttribute('aria-hidden','true');a.append(icon,E('span',pages[k]));nav.append(a);navLinks[k]=a;
+ const shell=E('div','','tw-shell'),rail=E('div','','tw-rail tw-icon-rail'),nav=E('nav','','tw-nav'),view=E('div','','tw-view');
+ nav.setAttribute('aria-label','Workspace');
+ const brand=internal('home','','tw-rail-brand');brand.setAttribute('aria-label','Tumlio home');brand.append(railIcon('brand'));
+ const brandTip=E('span','Tumlio','tw-rail-tip');brandTip.setAttribute('aria-hidden','true');brand.append(brandTip);
+ const navLinks={};
+ for(const [label,keys] of [['Build',['home','planner']],['Tools',['connections','browser','mcp','ai']],['Account',['profile','help']]]){
+  const group=E('div','','tw-nav-group');group.setAttribute('role','group');group.setAttribute('aria-label',label);
+  for(const k of keys){
+   const a=internal(k,'','tw-navlink'),tip=E('span',pages[k],'tw-rail-tip');
+   a.setAttribute('aria-label',pages[k]);tip.setAttribute('aria-hidden','true');a.append(railIcon(k),tip);group.append(a);navLinks[k]=a;
+  }
+  nav.append(group);
  }
- rail.append(brand,nav,internal('cookies','Cookies & storage','tw-railnote'));
+ rail.append(brand,nav);
  const content=E('div','','tw-route'),host=E('div','','tw-content');view.append(content,host);shell.append(rail,view);root.replaceChildren(shell);
  let routeCount=0,started=false,owner=undefined;
  let reveal, more=false, planner, plannerOwner, selectedRepo='', onboardingStage=null, draft={};
@@ -163,7 +188,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
   }
   if(owner!==undefined&&owner!==uid){host.replaceChildren();started=false;reveal=null;}
   owner=uid;rail.hidden=false;
-  const navKey=['github','google','stripe','slack','browser'].includes(page)?'connections':page;
+  const navKey=['github','google','stripe','slack'].includes(page)?'connections':page==='cookies'?'help':page;
   for(const [k,a] of Object.entries(navLinks)){if(k===navKey)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   document.title=(pages[page]||pages.home)+' · Tumlio';content.replaceChildren();
   host.hidden=!['home','mcp','ai','github','google','slack','browser'].includes(page);
@@ -180,6 +205,16 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
    if(user){s.append(profileForm(p,false,next=>saveProfile(uid,next)),internal('cookies','Cookies & storage'));renderPasskeys?.(s,user);
     const b=E('button','Sign out','tw-button'),status=serverNote();b.onclick=async()=>{b.disabled=true;try{await signOut();location.hash='signin';}catch{b.disabled=false;status.textContent='Couldn’t sign out. Try again.';}};s.append(b,status);}
    else s.append(internal('signin','Sign in','tw-button tw-primary'),internal('signup','Create an account'));
+  }else if(page==='help'){
+   const s=section('Help','Find your way around Tumlio or get help with your account.');
+   const grid=E('div','','tw-grid');
+   for(const [title,note,dest,label] of [
+    ['Getting started','Pick a goal and build a plan one action at a time.','#planner','Open Business planner'],
+    ['Connections','See which apps are available and what access they need.','#connections','Open Connectors'],
+    ['Privacy & storage','See how Tumlio handles your information and browser storage.','#cookies','Cookie settings'],
+    ['Support','Need help with an account or found a problem?','mailto:tumlio-support@wholewren.com','Email support']
+   ]){const c=E('article','','tw-choice');c.append(E('h2',title),E('p',note,'tw-note'),link(dest,label));grid.append(c);}
+   s.append(grid);content.append(s);
   }else if(page==='cookies'){
    const s=section('Cookies & storage','Essential browser storage is used for sign-in and app settings.');
    s.append(E('p','Optional tracking is off. There are no analytics or marketing cookie settings to enable in this release.'),policyLink('/privacy/#browser-storage','Read the privacy policy'));content.append(s);

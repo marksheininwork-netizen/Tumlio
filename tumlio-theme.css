@@ -131,3 +131,53 @@ body.tumlio-ui .tw-setup-tools{display:grid;gap:10px;width:100%}
 body.tumlio-ui .tw-setup-tools h2{font-size:19px}
 body.tumlio-ui .tw-setup-help{color:var(--muted);font-size:13px}
 @media(max-width:480px){body.tumlio-ui .tw-setup-page{padding:22px 18px;gap:14px}}
+
+/* Compact, labeled-for-assistive-tech sidebar: tooltips appear only on hover or focus. */
+.tumlio-ui .tw-shell{grid-template-columns:70px minmax(0,1fr);align-items:start}
+.tumlio-ui .tw-shell:has(.tw-rail[hidden]){grid-template-columns:1fr}
+body.tumlio-ui main .tw-icon-rail{
+ position:sticky;top:18px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:9px;
+ padding:9px 7px;width:70px;overflow:visible;border-radius:22px;
+}
+body.tumlio-ui main .tw-icon-rail .tw-nav{
+ display:grid;grid-template-columns:1fr;gap:5px;width:100%;
+}
+.tw-icon-rail .tw-nav-group{display:grid;justify-items:center;gap:3px}
+.tw-icon-rail .tw-nav-group+.tw-nav-group{border-top:1px solid var(--edge);padding-top:6px;margin-top:2px}
+body.tumlio-ui main .tw-icon-rail :is(.tw-navlink,.tw-rail-brand){
+ position:relative;display:flex;align-items:center;justify-content:center;flex-direction:row;
+ border:1px solid transparent;border-radius:15px;width:46px;height:46px;min-height:44px;margin:0;
+ padding:0;gap:0;background:transparent;color:var(--secondary);box-shadow:none;text-decoration:none;
+}
+body.tumlio-ui main .tw-icon-rail .tw-rail-brand{color:var(--accent);background:var(--soft-highlight)}
+.tw-icon-rail .tw-rail-brand .tw-rail-icon{fill:currentColor;stroke:none}
+body.tumlio-ui main .tw-icon-rail .tw-navlink[aria-current="page"]{
+ color:var(--accent-active);background:var(--soft-highlight);border-color:#a4c5b6;box-shadow:none;
+}
+body.tumlio-ui main .tw-icon-rail .tw-navlink[aria-current="page"]::before{
+ content:"";position:absolute;left:-7px;top:13px;width:3px;height:18px;border-radius:4px;background:var(--accent);
+}
+.tw-rail-icon{flex:0 0 auto;width:23px;height:23px}
+body.tumlio-ui main .tw-icon-rail .tw-rail-tip{
+ display:block;position:absolute;z-index:10;left:calc(100% + 11px);top:50%;transform:translateY(-50%);
+ width:max-content;max-width:170px;white-space:normal;line-height:1.25;background:#263431;color:#fff;
+ border-radius:8px;padding:7px 9px;font-size:12px;font-weight:550;pointer-events:none;visibility:hidden;opacity:0;
+ transition:opacity .13s ease;box-shadow:0 5px 18px #152e2840;
+}
+body.tumlio-ui main .tw-icon-rail :is(.tw-navlink,.tw-rail-brand):focus-visible .tw-rail-tip{visibility:visible;opacity:1}
+@media(hover:hover){
+ body.tumlio-ui main .tw-icon-rail :is(.tw-navlink,.tw-rail-brand):hover .tw-rail-tip{visibility:visible;opacity:1}
+}
+@media(max-width:790px){
+ body.tumlio-ui main .tw-icon-rail{width:100%;top:4px;gap:0;padding:5px 7px;border-radius:20px}
+ body.tumlio-ui main .tw-icon-rail .tw-rail-brand{display:none}
+ body.tumlio-ui main .tw-icon-rail .tw-nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:1px;justify-items:center}
+ body.tumlio-ui main .tw-icon-rail .tw-nav-group{display:contents}
+ body.tumlio-ui main .tw-icon-rail .tw-navlink{width:44px;height:44px}
+ body.tumlio-ui main .tw-icon-rail .tw-navlink[aria-current="page"]::before{left:13px;top:auto;bottom:2px;width:16px;height:2px}
+ body.tumlio-ui main .tw-icon-rail .tw-rail-tip{top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap}
+}
+@media(max-width:430px){
+ body.tumlio-ui main .tw-icon-rail .tw-nav{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:2px}
+}
+@media(prefers-reduced-motion:reduce){body.tumlio-ui main .tw-icon-rail .tw-rail-tip{transition:none}}
