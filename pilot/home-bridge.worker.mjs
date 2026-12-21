@@ -522,7 +522,7 @@ async function docsMcpEntry(request,env,network){
   const allowed=await env.DB.prepare("INSERT INTO docs_mcp_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<15 AND last_run<=? RETURNING attempts").bind(day,time,time-5000).first();
   if(!allowed)return ok({error:"The docs beta allows 15 searches a day, at least five seconds apart."},429);
   return ok(await searchApprovedMcpDocs({authorized:true,input:data,network}));
- }catch(e){return ok({error:e.message==="Enter a short public docs search without secrets."?e.message:"The public docs MCP did not return a verified result."},502);}
+ }catch(e){return ok({error:e.message==="Enter a short public docs search without secrets."?e.message:"The public docs MCP did not return a verified result."+(typeof e?.diagnostic==="string"&&/^[a-z0-9-]{1,60}$/.test(e.diagnostic)?" ("+e.diagnostic+")":"")},502);}
 }
 
 async function homeEntry(request,env,ctx,network=fetch){
