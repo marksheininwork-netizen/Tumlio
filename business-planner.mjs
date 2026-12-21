@@ -33,7 +33,12 @@ export function rank(p){
   if(p.audience===x.aud){score+=30;reasons.push('matches your audience');}
   if(p.skill===x.skill){score+=26;reasons.push('plays to your experience');}
   if(p.interest===x.key){score+=30;reasons.push('matches your chosen business type');}
-  if((p.goal==='income'&&['service','digital','research'].includes(x.key))||(p.goal==='learn'&&['app','education','digital'].includes(x.key))||(p.goal==='audience'&&['social','newsletter','membership'].includes(x.key))){score+=15;reasons.push('fits your main goal');}
+  if((['one-time','income'].includes(p.goal)&&['service','digital','research'].includes(x.key))||(p.goal==='recurring'&&['app','newsletter','membership'].includes(x.key))||(p.goal==='learn'&&['app','education','digital'].includes(x.key))||(p.goal==='audience'&&['social','newsletter','membership'].includes(x.key))){score+=15;reasons.push('fits your main goal');}
+  const goalInput=(p.goal==='portfolio'?p.topic:p.work||'')||'';
+  const hint=String(goalInput).toLowerCase();
+  const keywordFit={app:/software|developer|engineer|website|web dev|app|code|coding|program/,design:/design|art|visual|graphic/,social:/content|creat|video|editor|media|film/,service:/consult|client|freelanc|agency|business|sales/,education:/teach|school|student|learn|tutor/,research:/science|research|data|analys|investigat/,digital:/template|spreadsheet|writing|product/};
+  if(keywordFit[x.key]?.test(hint)){score+=13;reasons.push('matches your background or topic');}
+  if(p.goal==='portfolio'&&['app','digital','service','social','education','research'].includes(x.key)){score+=15;reasons.push('gives you a portfolio piece');}
   if(p.hours>=x.hours){score+=8;reasons.push('fits your weekly time');}
   if(p.budget>=x.budget){score+=12;reasons.push('fits your budget');}
   if(p.hours<x.hours)score-=25;
@@ -66,7 +71,7 @@ const modelSteps={
 };
 export function plan(x,p){
  const arr=[
- ['Write your starting brief','Audience: '+x.aud+'. Offer: '+x.offer+'. Set aside '+p.hours+' hours per week and keep initial spend within $'+p.budget+'. Write one sentence describing the result you want.'],
+ ['Write your starting brief','Goal: '+describeGoal(p)+'. Audience: '+x.aud+'. Offer: '+x.offer+'. Set aside '+p.hours+' hours per week and keep initial spend within $'+p.budget+'. Write one sentence describing the result you want.'],
  ['Find three examples','Open three public alternatives. For each, note who it serves, what it promises and one thing customers might still need.'],
  ['Check the problem first','Ask three people who agree to talk when they last had the problem. Write down their language; don’t ask them to buy.'],
  ['Choose an exact first version','Pick one deliverable and write one observable test for success. List three things to leave out.'],
@@ -81,7 +86,7 @@ export function plan(x,p){
 }
 export function promptFor(x,p){
  return ['Help me build a '+x.model.toLowerCase()+' for '+x.aud+'. My offer: '+x.offer+'.',
- 'Goal: '+p.goal+'. Time: '+p.hours+' hours/week. Maximum budget: $'+p.budget+'.',
+ 'Goal: '+describeGoal(p)+'. Time: '+p.hours+' hours/week. Maximum monthly budget: +'.',
  'Propose the smallest first build. Give me ONE step at a time: exact page, button label, text to paste, expected result, and quick check. Do not assume I have authorized an account, granted access, purchased anything, or published.',
  'Use fictional data. Ask before anything is sent, purchased, published or deleted. After I report the result, suggest the next smallest change.'].join('\n');
 }
@@ -95,60 +100,130 @@ const field=(title,name,type='text',values=null,max=120)=>{
 };
 const clean=(v,n=120)=>typeof v==='string'?v.trim().slice(0,n):'';
 const options=xs=>xs.map(x=>[x,x]);
++p.budget+'.',
+ 'Propose the smallest first build. Give me ONE step at a time: exact page, button label, text to paste, expected result, and quick check. Do not assume I have authorized an account, granted access, purchased anything, or published.',
+ 'Use fictional data. Ask before anything is sent, purchased, published or deleted. After I report the result, suggest the next smallest change.'].join('\n');
+}
+const el=(tag,t,c)=>{const n=document.createElement(tag);if(t)n.textContent=t;if(c)n.className=c;return n};
+const btn=(t,c='tw-button')=>{const b=el('button',t,c);b.type='button';return b};
+const field=(title,name,type='text',values=null,max=120)=>{
+ const l=el('label',title,'tw-field'),i=el(values?'select':'input');i.name=name;
+ if(values)for(const [v,t] of values){const o=el('option',t);o.value=v;i.append(o);}
+ else{i.type=type;if(type==='text')i.maxLength=max;}
+ l.append(i);return l;
+};
+const clean=(v,n=120)=>typeof v==='string'?v.trim().slice(0,n):'';
+const options=xs=>xs.map(x=>[x,x]);
+
+const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
+const goalChoices=[
+ ['recurring','Recurring revenue (MRR / ARR)'],['one-time','One-time revenue'],
+ ['portfolio','Build a portfolio'],['audience','Build an audience']
+];
+export const plannerDefaults=()=>({goal:'recurring',period:'monthly',mrr:1000,arr:12000,revenue:500,followers:1000,topic:'',skill:'',budget:0,work:'',hours:5,mode:'manual',subscriptions:'',ai:'',audience:'',interest:'',problem:''});
+export function describeGoal(p){
+ if(p.goal==='recurring')return (p.period==='annual'?money(p.arr)+' ARR':money(p.mrr)+' MRR');
+ if(p.goal==='one-time')return money(p.revenue)+' in one-time revenue';
+ if(p.goal==='audience')return Number(p.followers).toLocaleString('en-US')+' followers';
+ return p.topic?'A portfolio in '+p.topic:'A portfolio in a topic you choose';
+}
 export function mountPlanner(root,{onComplete,onPlanReady}={}){
- const form=el('form','','tw-form tw-plan-form'),out=el('div','','tw-plan-results'),status=el('p','','tw-status');
- status.setAttribute('role','status');out.setAttribute('aria-label','Your plan and ideas');
- form.append(field('What’s your main goal?','goal','text',[['income','First revenue'],['learn','Learn by building'],['audience','Build an audience'],['portfolio','Build my portfolio']]),field('Hours available each week','hours','number'),field('Maximum starting budget (USD)','budget','number'),field('Preferred audience','audience','text',[['','No preference'],...options(audiences)]),field('Business type you’re interested in','interest','text',[['','Recommend one'],...models.map(m=>[m[0],m[1]])]),field('What are you already good at?','skill','text',[['','I’m starting out'],...options(['build','sell','design','create','write','teach'])]),field('Current work or industry (optional)','work'),field('Interests or passions (optional)','passions'),field('A problem you’d like to solve (optional)','problem'),field('Subscriptions you already have (optional; no keys)','subscriptions'),field('How do you want to build?','mode','text',[['manual','Do it myself, step by step'],['existing','Use an AI subscription I already have'],['tumlio','Use Tumlio with a model I choose']]),field('Which AI do you want to use? (optional)','ai'));
- Object.assign(form.elements.hours,{min:1,max:168,value:5,required:true});Object.assign(form.elements.budget,{min:0,max:1000000,value:0,required:true});
- const go=el('button','Rank my ideas','tw-button tw-primary');go.type='submit';
- form.append(el('small','Use broad details, not your employer’s name, account credentials, or sensitive information. Answers stay on this page; they are not sent to an AI.'),go,status);
- if(onComplete){const skip=btn('Skip to Home');skip.dataset.setupOnly='true';skip.onclick=async()=>{skip.disabled=true;try{await onComplete();}catch{status.textContent='Couldn’t finish setup. Try again.';skip.disabled=false;}};form.append(skip);}
- root.append(form,out);
- form.onsubmit=e=>{
-  e.preventDefault();if(!form.reportValidity())return;
-  const d=new FormData(form);
-  const p=Object.fromEntries([...d].map(([k,v])=>[k,clean(v)]));
-  p.hours=Number(p.hours);p.budget=Number(p.budget);
-  const ideas=rank(p);out.replaceChildren();
-  const summary=el('h2','Your ranked options');summary.tabIndex=-1;out.append(summary,el('p','Your plan won’t spend money, connect accounts, or publish anything automatically. Cost and time estimates are planning guides, not quotes.','tw-note'));
-  const picks=el('div','','tw-grid'),sheet=el('section','','tw-choice tw-plan-sheet'),find=el('input'),select=el('select'),choose=btn('Open selected playbook'),userIdea=el('input'),use=btn('Plan my own idea');
-  find.type='search';find.maxLength=100;find.placeholder='Search the catalog';find.setAttribute('aria-label','Search 1,000 playbooks');select.setAttribute('aria-label','Pick a playbook');userIdea.placeholder='Name your idea';userIdea.maxLength=120;userIdea.setAttribute('aria-label','Your own business idea');
-  const show=x=>{
-   sheet.replaceChildren();
-   const h=el('h2',x.title);h.tabIndex=-1;sheet.append(h);
-   if(!feasible(x,p))sheet.append(el('p','This path needs more than your current time or budget. Use the steps to validate it for free before spending.','tw-note'));
-   if(p.ai&&p.mode!=='manual')sheet.append(el('p','Preferred AI: '+p.ai+'. Confirm it’s available before choosing it.','tw-note'));
-   if(p.subscriptions&&p.mode==='existing')sheet.append(el('p','Subscriptions to check first: '+p.subscriptions,'tw-note'));
-   const details=[p.work&&'Your background: '+p.work,p.passions&&'What interests you: '+p.passions,p.problem&&'Problem to validate first: '+p.problem].filter(Boolean);
-   if(details.length)sheet.append(el('p',details.join(' · '),'tw-note'));
-   const list=el('ol','','tw-steps');
-   for(const [title,body,url] of plan(x,p)){
-    const li=el('li'),l=el('label','','tw-check'),c=el('input');c.type='checkbox';l.append(c,el('strong',title));li.append(l,el('p',body));
-    if(url){const a=el('a',url.startsWith('/')?'Open AI Models':'Open '+new URL(url).hostname,'tw-textlink');a.href=url;if(!url.startsWith('/')){a.target='_blank';a.rel='noopener noreferrer';}li.append(a);}
-    list.append(li);
-   }
-   sheet.append(list);
-   if(p.mode!=='manual'){
-    const pre=el('pre',promptFor(x,p),'tw-prompt'),copy=btn('Copy starter prompt'),copyStatus=el('p','','tw-status');copyStatus.setAttribute('role','status');
-    copy.onclick=async()=>{try{await navigator.clipboard.writeText(pre.textContent);copyStatus.textContent='Copied.';}catch{copyStatus.textContent='Select and copy the prompt above.';}};
-    sheet.append(el('h3','A starter prompt you can review'),pre,copy,copyStatus);
-   }
-   if(onComplete){const home=btn('Finish setup and go to Home','tw-button tw-primary');home.dataset.setupOnly='true';home.onclick=async()=>{home.disabled=true;try{await onComplete();}catch{home.disabled=false;status.textContent='Couldn’t finish setup. Try again.';}};sheet.append(home);}
-   if(onPlanReady)onPlanReady(x);
-   h.focus();
-  };
-  const distinct=new Set();
-  for(const x of ideas){if(distinct.has(x.key))continue;distinct.add(x.key);
-   const card=el('article','','tw-choice'),pick=btn('Choose this path');
-   card.append(el('h3',x.title),el('p',x.reasons.join(' · ')||'An alternative path to explore','tw-note'),el('p','Estimated starting budget $'+x.budget+' · '+x.hours+' hrs/week','tw-note'),pick);
-   pick.onclick=()=>show(x);picks.append(card);if(distinct.size===3)break;}
-  const refresh=()=>{const term=find.value.trim().toLowerCase();
-   const xs=ideas.filter(x=>x.title.toLowerCase().includes(term));select.replaceChildren();
-   for(const x of xs){const o=el('option',x.title);o.value=x.id;select.append(o);}
-   choose.disabled=!xs.length;};
-  find.oninput=refresh;choose.onclick=()=>{const x=ideas.find(x=>x.id===select.value);if(x)show(x);};refresh();
-  use.onclick=()=>{const v=clean(userIdea.value);if(v)show(custom(v,p.audience||'the people you want to help'));else userIdea.focus();};
-  const library=el('details','','tw-extra tw-plan-library');library.append(el('summary','Browse 1,000 playbooks or use your own idea'),el('p','10 business models × 10 audiences × 10 first channels. Each combination includes a matching launch checklist.','tw-note'),find,select,choose,userIdea,use);
-  out.append(picks,library,sheet);summary.focus();
+ const screen=el('div','','tw-plan-journal');root.append(screen);
+ let p=plannerDefaults(),index=0,selected,actionIndex=0,done=new Set(),copied=false,activeSave=false;
+ const questionHeading=t=>{const h=el('h2',t);h.tabIndex=-1;return h;};
+ const difficulty=x=>x.budget===null?'Estimate your time and costs before committing.':money(x.budget)+' estimated starting cost · '+x.hours+' hrs/week';
+ const focus=h=>h.focus({preventScroll:true});
+ const heading=(t,n)=>{screen.replaceChildren();const h=questionHeading(t);screen.append(h);if(n)screen.append(el('p',n,'tw-note'));return h;};
+ const actions=()=>el('div','','tw-plan-actions');
+ function addHome(bar,label='Finish setup and go to Home'){
+  if(!onComplete)return;
+  const b=btn(label),st=el('p','','tw-status');st.setAttribute('role','status');b.dataset.setupOnly=st.dataset.setupOnly='true';
+  b.onclick=async()=>{if(activeSave)return;activeSave=true;b.disabled=true;try{await onComplete();}catch{st.textContent='Couldn’t finish setup. Try again.';b.disabled=false;}finally{activeSave=false;}};
+  bar.append(b,st);
+ }
+ const label=(form,title,key,type='text',options=null)=>{
+  const l=field(title,key,type,options);const control=l.querySelector('input,select');control.value=p[key]??'';form.append(l);return control;
  };
+ function numeric(form,key,title,value,min=0,max=1000000000){
+  const n=label(form,title,key,'number');Object.assign(n,{min,max,step:1,value,required:true});n.inputMode='numeric';
+  return ()=>{p[key]=n.valueAsNumber;};
+ }
+ const target={
+  title:()=>({recurring:'What recurring revenue are you aiming for?','one-time':'What one-time revenue are you aiming for?',audience:'How many followers do you want?',portfolio:'What do you want your portfolio to be about?'})[p.goal],
+  draw(form){
+   if(p.goal==='recurring'){
+    const cadence=label(form,'How to measure it','period','text',[['monthly','Monthly recurring revenue (MRR)'],['annual','Annual recurring revenue (ARR)']]);
+    const holder=el('div');form.append(holder);
+    const show=()=>{holder.replaceChildren();const annual=p.period==='annual',key=annual?'arr':'mrr';return numeric(holder,key,annual?'Annual target (USD)':'Monthly target (USD)',p[key],1);};
+    let read=show();
+    cadence.onchange=()=>{const old=holder.querySelector('input');if(old?.checkValidity())read();p.period=cadence.value;read=show();};
+    return ()=>{read();p.period=cadence.value;};
+   }
+   if(p.goal==='one-time')return numeric(form,'revenue','One-time revenue target (USD)',p.revenue,1);
+   if(p.goal==='audience')return numeric(form,'followers','Target followers',p.followers,1);
+   const x=label(form,'Portfolio topic','topic');x.placeholder='For example, web design or AI apps';
+   return ()=>{p.topic=clean(x.value);};
+  },
+  note:'Start with the suggested target or choose your own.'
+ };
+ const questions=[
+  {title:()=> 'What’s your goal?',note:'Choose what you want this plan to help you achieve.',draw(f){const x=label(f,'Goal','goal','text',goalChoices);return ()=>{p.goal=x.value;};}},
+  target,
+  {title:()=> 'What are you good at?',note:'Pick your strongest skill, or start from scratch.',draw(f){const x=label(f,'Primary skill','skill','text',[['','I’m starting from scratch'],['build','Building apps or websites'],['sell','Sales or client work'],['design','Design'],['create','Making content'],['write','Writing or research'],['teach','Teaching']]);return ()=>{p.skill=x.value;};}},
+  {title:()=> 'What’s your monthly budget?',note:'$0 is fine. Ideas outside your budget are marked, not hidden.',draw:f=>numeric(f,'budget','Monthly budget (USD)',p.budget,0,1000000)},
+  {title:()=> 'What do you do now?',note:'Optional. A broad role or industry is enough. Don’t include your employer’s name or private details.',draw(f){const x=label(f,'Current work or industry','work');x.placeholder='For example, student, designer, or retail';return ()=>{p.work=clean(x.value);};}},
+  {title:()=> 'How much time can you spend?',note:'Give yourself a realistic weekly limit.',draw:f=>numeric(f,'hours','Hours per week',p.hours,1,168)},
+  {title:()=> 'How do you want to build?',note:'Choose the level of help you want. No new subscription is required.',draw(f){const x=label(f,'Build mode','mode','text',[['manual','Do it myself'],['existing','Use an AI subscription I already have'],['tumlio','Use Tumlio with an AI model I choose']]);return ()=>{p.mode=x.value;};}},
+  {title:()=>p.mode==='existing'?'Which AI do you already use?':'Which AI would you like to use?',note:'Optional. Enter a model or subscription name, not an API key.',show:()=>p.mode!=='manual',draw(f){const k=p.mode==='existing'?'subscriptions':'ai',x=label(f,'AI or subscription',''+k);x.placeholder=p.mode==='existing'?'For example, ChatGPT Plus':'For example, Tumlio Free';return ()=>{p[k]=clean(x.value);};}}
+ ];
+ const visible=()=>questions.filter(q=>!q.show||q.show());
+ function show(){
+  const qs=visible(),q=qs[index];
+  if(!q){results();return;}
+  const h=heading(q.title(),q.note),form=el('form','','tw-form tw-plan-form'),bar=actions();
+  const save=q.draw(form);
+  const next=btn(index===qs.length-1?'Show my recommendation':'Continue','tw-button tw-primary');next.type='submit';bar.append(next);
+  if(index){const back=btn('Back');back.onclick=()=>{index--;show();};bar.append(back);}
+  if(!index)addHome(bar,'Skip to Home');
+  form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;save();index++;show();};
+  form.append(bar);screen.append(form);focus(h);
+ }
+ function results(){
+  const h=heading('Your recommendation','Goal: '+describeGoal(p)+' · '+money(p.budget)+'/month · '+p.hours+' hrs/week');
+  const ideas=rank(p),best=ideas[0],recommended=el('article','','tw-choice tw-recommended'),use=btn('Choose this idea','tw-button tw-primary');
+  recommended.append(el('p','Recommended for you','tw-kicker'),el('h3',best.title),el('p',best.reasons.join(' · ')||'A starting point you can adjust.','tw-note'),el('p',difficulty(best),'tw-note'));
+  if(!feasible(best,p))recommended.append(el('p','This may need more time or money than you have. Start with a free validation test.','tw-note'));
+  use.onclick=()=>pick(best);recommended.append(use);screen.append(recommended);
+  const library=el('details','','tw-extra tw-plan-library'),find=el('input'),select=el('select'),choose=btn('Choose selected idea');
+  find.type='search';find.placeholder='Search by idea, audience, or channel';find.setAttribute('aria-label','Search other ideas');find.maxLength=100;select.setAttribute('aria-label','Pick another playbook');
+  const refresh=()=>{const term=find.value.trim().toLowerCase();select.replaceChildren();
+   for(const x of ideas){if(!x.title.toLowerCase().includes(term))continue;const o=el('option',x.title+(feasible(x,p)?'':' · Above budget or time'));o.value=x.id;select.append(o);}
+   choose.disabled=!select.options.length;};
+  find.oninput=refresh;choose.onclick=()=>{const x=ideas.find(x=>x.id===select.value);if(x)pick(x);};refresh();
+  library.append(el('summary','Browse all 1,000 options'),find,select,choose);screen.append(library);
+  const idea=el('details','','tw-extra tw-plan-library'),name=el('input'),mine=btn('Use my idea');
+  name.placeholder='Name your idea';name.maxLength=120;name.setAttribute('aria-label','Your own business idea');mine.onclick=()=>{const v=clean(name.value);if(v)pick(custom(v,p.audience||'the people you want to help'));else name.focus();};
+  idea.append(el('summary','Use your own idea'),name,mine);screen.append(idea);
+  const bar=actions(),edit=btn('Edit my answers');edit.onclick=()=>{index=0;show();};bar.append(edit);addHome(bar);screen.append(bar);focus(h);
+ }
+ function pick(x){selected=x;actionIndex=0;done=new Set();copied=false;onPlanReady?.(x);action();}
+ function action(){
+  const steps=plan(selected,p),finished=actionIndex>=steps.length,b=finished?null:steps[actionIndex],h=heading(finished?'Your plan is complete':b[0],selected.title+' · '+describeGoal(p));
+  if(b){
+   const card=el('article','','tw-choice'),[title,note,url]=b;card.append(el('p',note));
+   if(!feasible(selected,p))card.append(el('p','This idea is above your current budget or weekly time. Validate it for free before spending.','tw-note'));
+   if(url){const a=el('a',url.startsWith('/')?'Open AI Models':'Open '+new URL(url).hostname,'tw-textlink');a.href=url;if(!url.startsWith('/')){a.target='_blank';a.rel='noopener noreferrer';}card.append(a);}
+   screen.append(card);
+   if(p.mode!=='manual'&&actionIndex===4){
+    const prompt=el('details','','tw-extra tw-plan-library'),pre=el('pre',promptFor(selected,p),'tw-prompt'),copy=btn('Copy starter prompt'),status=el('p',copied?'Copied.':'','tw-status');status.setAttribute('role','status');
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(pre.textContent);copied=true;status.textContent='Copied.';}catch{status.textContent='Select and copy the prompt.';}};
+    prompt.append(el('summary','Open the copyable AI prompt'),pre,copy,status);screen.append(prompt);
+   }
+  }
+  const bar=actions();
+  if(b){const next=btn(done.has(actionIndex)?'Next action':'Mark done and continue','tw-button tw-primary');next.onclick=()=>{done.add(actionIndex);actionIndex++;action();};bar.append(next);}
+  if(actionIndex){const prev=btn('Previous action');prev.onclick=()=>{actionIndex--;action();};bar.append(prev);}
+  const back=btn('Back to ideas');back.onclick=results;bar.append(back);addHome(bar);screen.append(bar);focus(h);
+ }
+ show();
 }

@@ -105,3 +105,5 @@ body.tumlio-ui .entry-terms{border-top:1px solid #e3eae7;padding-top:12px;font-s
  .tumlio-ui:not(.tumlio-doc,.tumlio-callback)>main:not(.tw-main)>header p{margin:12px 0 0}
 }
 @media(max-width:790px){.tumlio-ui .tw-rail{padding:6px}.tumlio-ui .tw-nav{gap:3px}.tumlio-ui .tw-panel,.tumlio-ui .tw-rail,.tumlio-ui .tw-content .tc-card{border-radius:20px}}
+
+.tw-plan-journal{width:100%;max-width:650px;margin-inline:auto;display:grid;gap:14px;min-width:0}.tw-plan-journal>h2{margin:0;font-size:clamp(25px,4vw,36px)}.tw-plan-journal .tw-form{margin:0;gap:15px}.tw-plan-journal .tw-field input,.tw-plan-journal .tw-field select{min-height:48px}.tw-plan-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.tw-plan-actions .tw-button{margin:0}.tw-plan-actions .tw-status:not(:empty){width:100%}.tw-recommended{border-color:#90b8a6}.tw-plan-journal .tw-choice{padding:clamp(16px,4vw,26px)}.tw-plan-journal details .tw-button{margin-top:4px}

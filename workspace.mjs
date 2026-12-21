@@ -1,6 +1,6 @@
 
 import {mountHomeChat} from './home-chat.mjs?v=workspace-01';
-import {mountPlanner} from './business-planner.mjs?v=business-01';
+import {mountPlanner} from './business-planner.mjs?v=single-question-01';
 export const POLICY='2026-12-21';
 export const PROFILE_ROLLOUT='2026-12-21T19:25:00Z';
 export const needsSetup=(user,p=profileOf(user))=>Boolean(user&&(!p.accepted||!p.completed)&&(p.accepted||Date.parse(user.created_at)>=Date.parse(PROFILE_ROLLOUT)));
@@ -91,7 +91,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
   rail.hidden=true;host.hidden=true;content.replaceChildren();
   const box=section(!u?(failed?'Couldn’t check your sign-in':'Sign in to finish setup'):step===3?'Build your business plan':step===2?'Connect your tools':'Make Tumlio yours',
    !u?(failed?'Try again to resume your setup.':'Use the account you just created to continue.'):step===3?'Tell us what you have and what you want to build.':step===2?'Connect what’s available now. You can continue without linking accounts.':'Review your name and email, then read the policies before continuing.');
-  box.prepend(E('p',u?'ACCOUNT SETUP / '+step+' OF 3':'TUMLIO','tw-kicker'));
+  box.prepend(E('p',u?'ACCOUNT SETUP':'TUMLIO','tw-kicker'));
   if(!u){box.append(internal('signin','Sign in','tw-button tw-primary'),internal('home','Continue as guest'));content.append(box);return;}
   if(step===1){
    box.append(profileForm(p,true,async next=>{await saveProfile(u.id,next);await show('setup');}));
