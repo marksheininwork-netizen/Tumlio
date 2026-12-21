@@ -1,5 +1,6 @@
 // Private, single-operator Tumlio pilot. No Gmail, GitHub or browser privileges.
 const MODEL = "@cf/openai/gpt-oss-20b";
+const DAILY_REQUEST_LIMIT = 100;
 const SCHEMA = "CREATE TABLE IF NOT EXISTS planner_turns (id TEXT PRIMARY KEY, thread TEXT NOT NULL, created INTEGER NOT NULL, input TEXT NOT NULL, status TEXT NOT NULL, output TEXT, attempts INTEGER NOT NULL DEFAULT 0, attempted INTEGER, failure TEXT)";
 const BUDGET = "CREATE TABLE IF NOT EXISTS planner_budget (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL)";
 const HEADERS = {"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
@@ -29,7 +30,7 @@ async function processOne(env,id){
   const job=await env.DB.prepare("UPDATE planner_turns SET status='running',attempted=?,attempts=attempts+1 WHERE id=? AND (status='queued' OR (status='running' AND attempted<?)) AND attempts<3 AND (attempted IS NULL OR attempted<?) RETURNING *").bind(now,id,now-120000,now-120000).first();
   if(!job)return;
   try {
-    const budget=await env.DB.prepare("INSERT INTO planner_budget(day,attempts) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1 WHERE attempts<8 RETURNING attempts").bind(start).first();
+    const budget=await env.DB.prepare("INSERT INTO planner_budget(day,attempts) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts").bind(start,DAILY_REQUEST_LIMIT).first();
     if(!budget){
       await env.DB.prepare("UPDATE planner_turns SET status='queued',attempts=attempts-1,attempted=NULL,failure='Daily pilot limit reached' WHERE id=? AND attempted=?").bind(id,now).run();
       return;
@@ -54,7 +55,7 @@ export default {
   async fetch(request,env,ctx){
     if(!hasToken(request,env))return reply({error:"Not authorized"},401);
     const u=new URL(request.url);
-    if(request.method==="GET"&&u.pathname==="/health")return reply({ok:true,liveAI:env.LIVE_AI==="yes",externalActions:false});
+    if(request.method==="GET"&&u.pathname==="/health")return reply({ok:true,liveAI:env.LIVE_AI==="yes",dailyRequestLimit:DAILY_REQUEST_LIMIT,externalActions:false});
     if(request.method==="GET"&&u.pathname==="/turns"){
       const thread=u.searchParams.get("thread");
       if(!isId(thread))return reply({error:"Invalid conversation ID"},400);
