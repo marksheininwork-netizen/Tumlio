@@ -39,8 +39,9 @@ export function makeMcpOAuthHandoff({policy,store,network=fetch,now=Date.now,dis
   if(error)return {status:"cancelled"};
   if(typeof code!=="string"||!(/^[!-~]{1,2000}$/).test(code))throw Error("Invalid authorization code.");
   const body=new URLSearchParams({grant_type:"authorization_code",code,client_id:urls.client.href,redirect_uri:urls.redirect.href,resource:urls.resource.href,code_verifier:grant.verifier});
-  if(policy.confidential)body.set("client_secret",policy.clientSecret);
-  const response=await network(urls.token.href,{method:"POST",headers:{accept:"application/json","content-type":"application/x-www-form-urlencoded"},body,redirect:"manual",signal:AbortSignal.timeout(7000)});
+  const headers={accept:"application/json","content-type":"application/x-www-form-urlencoded"};
+  if(policy.confidential){if(policy.clientMethod==="client_secret_basic"){body.delete("client_id");headers.authorization="Basic "+btoa(encodeURIComponent(policy.clientId)+":"+encodeURIComponent(policy.clientSecret));}else body.set("client_secret",policy.clientSecret);}
+  const response=await network(urls.token.href,{method:"POST",headers,body,redirect:"manual",signal:AbortSignal.timeout(7000)});
   if(!response.ok||response.redirected||response.status!==200||!/^application\/json\b/i.test(response.headers.get("content-type")||"")||!response.body)throw Error("OAuth exchange could not be verified.");
   const rd=response.body.getReader(),d=new TextDecoder();let size=0,txt="";
   try{for(;;){const {done,value}=await rd.read();if(done)break;size+=value.byteLength;if(size>20000)throw Error("OAuth exchange could not be verified.");txt+=d.decode(value,{stream:true});}txt+=d.decode();}
