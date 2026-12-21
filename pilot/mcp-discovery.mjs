@@ -92,7 +92,7 @@ const registry=Object.freeze({
   }
 });
 const protocol="2025-11-25";
-const fail=()=>new Error("The provider did not return verifiable MCP sign-in metadata.");
+const fail=stage=>Object.assign(new Error("The provider did not return verifiable MCP sign-in metadata."),{diagnostic:stage});
 const validScope=s=>typeof s==="string"&&/^[a-zA-Z][a-zA-Z0-9:._-]{0,63}$/.test(s);
 const list=(v,limit=64)=>Array.isArray(v)&&v.length<=limit&&v.every(validScope)?v:[];
 export function isReviewedMcpEndpoint(endpoint){return typeof endpoint==="string"&&Object.hasOwn(registry,endpoint);}
@@ -100,27 +100,27 @@ export async function inspectRemoteMcp(endpoint,network=fetch){
  if(!isReviewedMcpEndpoint(endpoint))return {status:"unreviewed",accountConnected:false};
  const p=registry[endpoint],signal=AbortSignal.timeout(12000);
  const headers={accept:"application/json, text/event-stream","user-agent":"Tumlio MCP discovery"};
- const challenge=await network(p.resource,{method:"POST",headers:{...headers,"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:protocol,capabilities:{},clientInfo:{name:"Tumlio",version:"0.2.0"}}}),redirect:"error",signal});
+ let challenge;try{challenge=await network(p.resource,{method:"POST",headers:{...headers,"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"initialize",params:{protocolVersion:protocol,capabilities:{},clientInfo:{name:"Tumlio",version:"0.2.0"}}}),redirect:"error",signal});}catch{throw fail("challenge-transport");}
  const auth=challenge.headers.get("www-authenticate")||"";
  await challenge.body?.cancel().catch(()=>{});
- if(challenge.status!==401||challenge.redirected||!/^Bearer\b/i.test(auth)||auth.length>1800)throw fail();
+ if(challenge.status!==401||challenge.redirected||!/^Bearer\b/i.test(auth)||auth.length>1800)throw fail("challenge-status-"+challenge.status);
  const rm=[...auth.matchAll(/\bresource_metadata\s*=\s*"([^"]+)"/gi)];
- if(rm.length!==1||rm[0][1]!==p.protectedMetadata)throw fail();
- const get=async(url)=>{
-  const response=await network(url,{method:"GET",headers:{...headers,accept:"application/json"},redirect:"error",signal});
-  if(response.status!==200||response.redirected||!/^application\/json\b/i.test(response.headers.get("content-type")||"")||!response.body)throw fail();
+ if(rm.length!==1||rm[0][1]!==p.protectedMetadata)throw fail("challenge-metadata");
+ const get=async(url,stage)=>{
+  let response;try{response=await network(url,{method:"GET",headers:{...headers,accept:"application/json"},redirect:"error",signal});}catch{throw fail(stage+"-transport");}
+  if(response.status!==200||response.redirected||!/^application\/json\b/i.test(response.headers.get("content-type")||"")||!response.body)throw fail(stage+"-status-"+response.status);
   const rd=response.body.getReader(), d=new TextDecoder();let size=0,txt="";
   try{for(;;){const {done,value}=await rd.read();if(done)break;size+=value.byteLength;if(size>20000)throw fail();txt+=d.decode(value,{stream:true});}txt+=d.decode();}
   finally{void rd.cancel().catch(()=>{});}
   return JSON.parse(txt);
  };
- const resource=await get(p.protectedMetadata);
- if(resource.resource!==p.resource||!Array.isArray(resource.authorization_servers)||resource.authorization_servers.length!==1||resource.authorization_servers[0]!==p.issuer)throw fail();
- const issuer=await get(p.issuerMetadata);
- if(issuer.issuer!==p.issuer||issuer.authorization_endpoint!==p.authorize||issuer.token_endpoint!==p.token||(p.registration&&issuer.registration_endpoint!==p.registration)||!list(issuer.code_challenge_methods_supported).includes("S256")||!list(issuer.response_types_supported).includes("code"))throw fail();
+ const resource=await get(p.protectedMetadata,"resource");
+ if(resource.resource!==p.resource||!Array.isArray(resource.authorization_servers)||resource.authorization_servers.length!==1||resource.authorization_servers[0]!==p.issuer)throw fail("resource-policy");
+ const issuer=await get(p.issuerMetadata,"issuer");
+ if(issuer.issuer!==p.issuer||issuer.authorization_endpoint!==p.authorize||issuer.token_endpoint!==p.token||(p.registration&&issuer.registration_endpoint!==p.registration)||!list(issuer.code_challenge_methods_supported).includes("S256")||!list(issuer.response_types_supported).includes("code"))throw fail("issuer-policy");
  const resourceScopes=list(resource.scopes_supported);
  const scopes=(p.policy.preferred||resourceScopes).filter(x=>resourceScopes.includes(x)).slice(0,12);
- if(!scopes.length)throw fail();
+ if(!scopes.length)throw fail("scope-policy");
  const methods=list(issuer.token_endpoint_auth_methods_supported);
  const registration=[];
  if(issuer.client_id_metadata_document_supported===true&&methods.includes("none"))registration.push("published client identity");
