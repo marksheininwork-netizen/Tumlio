@@ -107,3 +107,27 @@ body.tumlio-ui .entry-terms{border-top:1px solid #e3eae7;padding-top:12px;font-s
 @media(max-width:790px){.tumlio-ui .tw-rail{padding:6px}.tumlio-ui .tw-nav{gap:3px}.tumlio-ui .tw-panel,.tumlio-ui .tw-rail,.tumlio-ui .tw-content .tc-card{border-radius:20px}}
 
 .tw-plan-journal{width:100%;max-width:650px;margin-inline:auto;display:grid;gap:14px;min-width:0}.tw-plan-journal>h2{margin:0;font-size:clamp(25px,4vw,36px)}.tw-plan-journal .tw-form{margin:0;gap:15px}.tw-plan-journal .tw-field input,.tw-plan-journal .tw-field select{min-height:48px}.tw-plan-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.tw-plan-actions .tw-button{margin:0}.tw-plan-actions .tw-status:not(:empty){width:100%}.tw-recommended{border-color:#90b8a6}.tw-plan-journal .tw-choice{padding:clamp(16px,4vw,26px)}.tw-plan-journal details .tw-button{margin-top:4px}
+
+/* Match Google's supported large outline control (40px); the provider owns its inner label. */
+body.tumlio-ui main .entry-auth .google-entry{width:100%;max-width:360px;min-height:40px;min-width:0;color:#202124;margin:0 auto 11px}
+body.tumlio-ui main .entry-auth .entry-provider{
+ box-sizing:border-box;width:100%;max-width:360px;height:40px;min-height:40px;padding:0 36px;margin:0 auto 11px;
+ font-size:14px;font-weight:500;line-height:20px;letter-spacing:.25px;color:#202124;
+}
+body.tumlio-ui main .entry-auth .entry-provider .entry-icon{inset-inline-start:12px}
+body.tumlio-ui .tw-rail[hidden]+.tw-view{width:min(100%,600px);margin:clamp(12px,4vh,52px) auto 0}
+body.tumlio-ui .tw-setup-page{gap:16px;padding:clamp(24px,5vw,46px);min-height:0}
+body.tumlio-ui .tw-setup-page h1{font-size:clamp(30px,5vw,45px);max-width:14ch;text-wrap:balance}
+body.tumlio-ui .tw-setup-label{
+ display:inline-flex;width:fit-content;border:1px solid #bdd1c7;border-radius:999px;background:#edf5f1;color:#155a4a;
+ padding:4px 11px;font-size:13px;font-weight:650;margin:0;
+}
+body.tumlio-ui .tw-setup-form{width:min(100%,470px);gap:17px;margin-top:3px}
+body.tumlio-ui .tw-setup-form .tw-field input{min-height:52px}
+.tw-setup-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center;width:100%}
+.tw-setup-actions .tw-button{margin:0}
+body.tumlio-ui .tw-setup-page .tw-setup-agreement{color:var(--secondary);padding:14px 16px;border:1px solid var(--edge);border-radius:14px;background:var(--soft)}
+body.tumlio-ui .tw-setup-tools{display:grid;gap:10px;width:100%}
+body.tumlio-ui .tw-setup-tools h2{font-size:19px}
+body.tumlio-ui .tw-setup-help{color:var(--muted);font-size:13px}
+@media(max-width:480px){body.tumlio-ui .tw-setup-page{padding:22px 18px;gap:14px}}

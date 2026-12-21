@@ -64,8 +64,8 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
  rail.append(brand,nav,internal('cookies','Cookies & storage','tw-railnote'));
  const content=E('div','','tw-route'),host=E('div','','tw-content');view.append(content,host);shell.append(rail,view);root.replaceChildren(shell);
  let routeCount=0,started=false,owner=undefined;
- let reveal, more=false, planner, plannerOwner, selectedRepo='', onboardingStage=2;
- const finishSetup=async uid=>{await saveProfile(uid,{choices:[],completed:true});onboardingStage=2;location.hash='home';};
+ let reveal, more=false, planner, plannerOwner, selectedRepo='', onboardingStage=null, draft={};
+ const finishSetup=async uid=>{await saveProfile(uid,{choices:[],completed:true});onboardingStage=null;draft={};location.hash='home';};
 
  function publicRepoCard(){
   const card=E('div','','tw-choice'), label=E('label','Public repository','tw-field'),input=E('input'),button=E('button','Connect GitHub','tw-button'),status=serverNote();
@@ -87,27 +87,59 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
   };
   return card;
  }
- const setup=(p,u,step,failed)=>{
-  rail.hidden=true;host.hidden=true;content.replaceChildren();
-  const box=section(!u?(failed?'Couldn’t check your sign-in':'Sign in to finish setup'):step===3?'Build your business plan':step===2?'Connect your tools':'Make Tumlio yours',
-   !u?(failed?'Try again to resume your setup.':'Use the account you just created to continue.'):step===3?'Tell us what you have and what you want to build.':step===2?'Connect what’s available now. You can continue without linking accounts.':'Review your name and email, then read the policies before continuing.');
-  box.prepend(E('p',u?'ACCOUNT SETUP':'TUMLIO','tw-kicker'));
-  if(!u){box.append(internal('signin','Sign in','tw-button tw-primary'),internal('home','Continue as guest'));content.append(box);return;}
-  if(step===1){
-   box.append(profileForm(p,true,async next=>{await saveProfile(u.id,next);await show('setup');}));
-  }else if(step===2){
-   const next=E('button','Continue to business planner','tw-button tw-primary');next.type='button';next.onclick=()=>{onboardingStage=3;void show('setup');};box.append(next);
-   renderPasskeys?.(box,u);
-   box.append(publicRepoCard());
-   for(const k of ['google','stripe']){
-    const item=E('article','','tw-choice'),b=E('button','Connect '+services[k][0],'tw-button');
-    b.disabled=true;b.type='button';
-    item.append(E('h2',services[k][0]),E('p',k==='google'?'Waiting for Google’s broader Workspace approval. Signing into Tumlio does not connect your files or Gmail.':'Stripe account authorization isn’t available yet. No live payment actions.'),b);
-    box.append(item);
-   }
 
-  }else{
-   planner=section('Business planner','Continue your launch checklist or rank a different idea.');
+ const setup=(p,u,stage,failed)=>{
+  rail.hidden=true;host.hidden=true;content.replaceChildren();
+  const copy={
+   name:['Your account','What should we call you?','This is the name Tumlio will use in your workspace.'],
+   email:['Your account','What email should we use?','This is your contact email. It doesn’t change how you sign in.'],
+   policies:['Your account','Review the policies','Read the Terms of Use and Privacy Policy before continuing.'],
+   security:['Security','Make sign-in easier','You can add a passkey now or do it later in Profile.'],
+   connections:['Connections','Connect your tools','Connections are optional. You can continue without linking anything.'],
+   planner:['Business plan','Build your business plan','Start with your goal. You can change your answers before choosing a plan.']
+  };
+  const [label,title,note]=u?(copy[stage]||copy.name):['Tumlio',failed?'Couldn’t check your sign-in':'Sign in to finish setup',failed?'Try again to resume setup.':'Use the account you just created.'];
+  const box=section(title,note);box.classList.add('tw-setup-page');box.dataset.setupView=stage;
+  box.prepend(E('p',label,'tw-setup-label'));
+  const go=n=>{onboardingStage=n;void show('setup');};
+  function setupButton(text,fn,cls='tw-button'){const b=E('button',text,cls);b.type='button';b.onclick=fn;return b;}
+  const nav=(...buttons)=>{const row=E('div','','tw-setup-actions');row.append(...buttons);return row;};
+  function singleField(text,key,value,type,next,back){
+   const form=E('form','','tw-form tw-setup-form'),inputLabel=field(text,key,value,type),status=serverNote(),n=submit('Continue');
+   const row=back?nav(n,setupButton('Back',()=>go(back))):nav(n);
+   form.append(inputLabel,row,status);
+   form.onsubmit=e=>{e.preventDefault();if(!form.reportValidity())return;
+    const val=String(new FormData(form).get(key)||'').trim();if(!val){status.textContent='Enter a value to continue.';return;}draft[key]=val;go(next);};
+   box.append(form);
+  }
+  if(!u){box.append(internal('signin','Sign in','tw-button tw-primary'),internal('home','Continue as guest'));}
+  else if(stage==='name'){singleField('Name','name',draft.name??p.name,'text','email');}
+  else if(stage==='email'){
+   singleField('Contact email','contactEmail',draft.contactEmail??p.contactEmail,'email','policies','name');
+   if(p.accountEmail)box.append(E('small','Sign-in email: '+p.accountEmail,'tw-setup-help'));
+  }else if(stage==='policies'){
+   const agreement=E('p','','tw-setup-agreement');agreement.append('By choosing Agree and continue, you accept the ',policyLink('/terms/','Terms of Use'),' and acknowledge the ',policyLink('/privacy/','Privacy Policy'),'.');
+   const status=serverNote(),agree=setupButton('Agree and continue',async()=>{
+    agree.disabled=true;status.textContent='Saving…';try{
+     await saveProfile(u.id,{name:draft.name??p.name,contactEmail:draft.contactEmail??p.contactEmail,policy:POLICY,acceptedAt:new Date().toISOString()});
+     go('security');
+    }catch{agree.disabled=false;status.textContent='Couldn’t save. Try again.';}
+   },'tw-button tw-primary');
+   box.append(agreement,E('small','Essential browser storage keeps you signed in. Optional tracking is off.','tw-setup-help'),nav(agree,setupButton('Back',()=>go('email'))),status);
+  }else if(stage==='security'){
+   const tools=E('div','','tw-setup-tools');renderPasskeys?.(tools,u);
+   if(tools.childElementCount)box.append(tools);else box.append(E('p','This browser can’t register a passkey here. Google and email will still work.','tw-note'));
+   box.append(nav(setupButton('Continue',()=>go('connections'),'tw-button tw-primary')));
+  }else if(stage==='connections'){
+   box.append(nav(setupButton('Continue to business planner',()=>go('planner'),'tw-button tw-primary')));
+   const tools=E('div','','tw-setup-tools');tools.append(publicRepoCard());
+   for(const k of ['google','stripe']){
+    const item=E('article','','tw-choice');
+    item.append(E('h2',services[k][0]),E('p',k==='google'?'Not available yet. Google sign-in does not connect your Workspace files or Gmail.':'Not available yet. Tumlio won’t ask for payment credentials.','tw-note'));tools.append(item);
+   }
+   box.append(tools,nav(setupButton('Back',()=>go('security'))));
+  }else if(stage==='planner'){
+   planner=section('Business planner','Continue your launch plan or compare other ideas.');
    const build=E('div','','tw-plan-stage');
    mountPlanner(build,{onComplete:async()=>{await finishSetup(u.id);build.querySelectorAll('[data-setup-only]').forEach(n=>n.remove());planner.append(build);}});
    box.append(build);
@@ -123,11 +155,11 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
   try{session=await getSession();}catch{failed=true;}
   if(turn!==routeCount||!shell.isConnected)return;
   const user=session?.user??null,uid=user?.id??null,p=profileOf(user);
-  if(plannerOwner!==uid){planner=null;selectedRepo='';onboardingStage=2;plannerOwner=uid;}
+  if(plannerOwner!==uid){planner=null;selectedRepo='';onboardingStage=null;draft={};plannerOwner=uid;}
   if(page==='setup'||needsSetup(user,p)){
    if(page!=='setup'){location.hash='setup';return;}
    if(user&&p.accepted&&p.completed){location.hash='home';return;}
-   document.title='Account setup · Tumlio';setup(p,user,p.accepted?onboardingStage:1,failed);return;
+   document.title='Account setup · Tumlio';setup(p,user,p.accepted?onboardingStage||'security':(['name','email','policies'].includes(onboardingStage)?onboardingStage:'name'),failed);return;
   }
   if(owner!==undefined&&owner!==uid){host.replaceChildren();started=false;reveal=null;}
   owner=uid;rail.hidden=false;

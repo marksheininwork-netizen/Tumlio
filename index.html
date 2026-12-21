@@ -70,7 +70,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
-<link rel="stylesheet" href="/tumlio-theme.css?v=2">
+<link rel="stylesheet" href="/tumlio-theme.css?v=3">
 <link rel="stylesheet" href="/tumlio-controls.css?v=1">
 </head>
 <body class="tumlio-ui">
@@ -85,7 +85,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 <section aria-live="polite"></section>
 </template>
 <script type="module">
-import {mountWorkspace,workspaceRoute} from "/workspace.mjs?v=single-question-01";
+import {mountWorkspace,workspaceRoute} from "/workspace.mjs?v=guided-setup-02";
 // Set these to the public values from the Tumlio Supabase project.
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
@@ -140,7 +140,7 @@ async function renderGoogle(card, status, signup){
    finally{exchanging=false;}
   }});
   mount.replaceChildren();
-  google.renderButton(mount,{type:'standard',theme:'outline',size:'large',shape:'pill',text:signup?'signup_with':'signin_with',logo_alignment:'left',width:Math.max(200,Math.min(360,Math.floor(mount.clientWidth||300)))});
+  google.renderButton(mount,{type:'standard',theme:'outline',size:'large',shape:'pill',locale:'en',text:signup?'signup_with':'signin_with',logo_alignment:'left',width:Math.max(120,Math.min(360,Math.floor(mount.getBoundingClientRect().width||300)))});
  }catch(error){if(mount.isConnected){mount.replaceChildren();status.textContent='Google sign-in is unavailable here right now. You can still use email.';}}
 }
 let clientPromise
