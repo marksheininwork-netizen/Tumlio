@@ -1,4 +1,6 @@
-
+export function githubInstallUrl(raw){
+ return typeof raw==='string'&&raw.length<=128&&/^https:\/\/github\.com\/apps\/[a-z0-9]+(?:-[a-z0-9]+)*\/installations\/new$/.test(raw)&&raw.trim()===raw?raw:null;
+}
 const endpoint='https://tumlio-planner-pilot.marksheininwork.workers.dev/api/home-chat/github-connect';
 const node=(tag,t,c)=>{let n=document.createElement(tag);if(t)n.textContent=t;if(c)n.className=c;return n};
 export async function githubConnectRequest(accessToken,operation,params={}){
@@ -10,14 +12,16 @@ export async function githubConnectRequest(accessToken,operation,params={}){
 export function mountGithubAccount(root,{getAccessToken}){
  const box=node('article','','tw-choice'),status=node('p','Checking GitHub account linking…','tw-status');status.setAttribute('role','status');
  const connect=node('button','Connect GitHub account','tw-button'),view=node('button','Show selected repositories','tw-button'),forget=node('button','Disconnect from Tumlio','tw-button'),rows=node('ul');
+ const install=node('a','Choose repositories on GitHub','tw-textlink');install.hidden=true;install.target='_blank';install.rel='noopener noreferrer';
  connect.type=view.type=forget.type='button';connect.hidden=view.hidden=forget.hidden=true;
- box.append(node('h2','GitHub account'),node('p','Read-only access to repositories you choose in GitHub. Tumlio will not commit code or change repository settings.'),status,connect,view,forget,rows);root.append(box);
+ box.append(node('h2','GitHub account'),node('p','Read-only access to repositories you choose in GitHub. Tumlio will not commit code or change repository settings.'),status,install,connect,view,forget,rows);root.append(box);
  const call=async (op,p)=>githubConnectRequest(await getAccessToken(),op,p);
  const showStatus=async()=>{try{const r=await call('status');if(!box.isConnected)return;
+  const setup=githubInstallUrl(r.installUrl);install.hidden=!setup;if(setup)install.href=setup;else install.removeAttribute('href');
   const linked=r.connected===true&&typeof r.login==='string';
   connect.hidden=linked;view.hidden=forget.hidden=!linked;
   if(linked){status.textContent='Authorized as '+r.login+'. Select Show selected repositories to verify what Tumlio can read. Beta access expires; reconnect when prompted.';}
-  else{rows.replaceChildren();status.textContent='No GitHub account is linked.';}
+  else{rows.replaceChildren();status.textContent='No GitHub account is linked. Choose repositories on GitHub, then connect your account.';}
  }catch(e){if(box.isConnected)status.textContent=e.message;}};
  forget.onclick=async()=>{if(forget.disabled||view.disabled)return;forget.disabled=view.disabled=true;try{
    const r=await call('forget');if(r.connected!==false||r.localOnly!==true)throw Error('Tumlio could not confirm the disconnect.');
