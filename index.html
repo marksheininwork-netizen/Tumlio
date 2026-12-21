@@ -41,6 +41,15 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 .entry-terms{font-size:.83rem;text-align:center;line-height:1.55;margin:14px 0 0;color:#475f58}
 .entry-terms a{display:inline;width:auto;min-height:0;margin:0;padding:0;border:0;border-radius:3px;font-size:inherit;color:#125a4e;text-decoration:underline;text-underline-offset:3px}
 .entry-terms a:hover{box-shadow:none;color:#0a4035}
+.entry-action{min-height:52px;margin:0 0 11px;padding:11px 18px;border-radius:17px;letter-spacing:-.015em;transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .16s ease;color:#18483d}
+.entry-action.entry-primary{color:#fff;border-color:#175a4d;background:linear-gradient(160deg,#267968,#125347);box-shadow:0 5px 12px #154b3e29,inset 0 1px #ffffff4d}
+.entry-action.entry-secondary{border-color:#aacebf;background:linear-gradient(#fff,#edf6ef);box-shadow:0 2px 5px #1b654218,inset 0 1px white}
+.entry-action.entry-guest{border-color:transparent;background:#edf5ef;color:#245649;margin-bottom:2px}
+@media(hover:hover){.entry-action:hover{background:#dbeee3;border-color:#88bcaa;box-shadow:0 5px 12px #18483d24;transform:translateY(-1px)}.entry-action.entry-primary:hover{background:linear-gradient(160deg,#2c8877,#165f50);border-color:#185d4e}}
+.entry-action:focus-visible{outline:3px solid #247160;outline-offset:3px}
+.entry-action:active,.entry-action.entry-primary:active{transform:translateY(1px);box-shadow:inset 0 2px 5px #164d4233}
+.entry-action:active{background:#cbe7d8}.entry-action.entry-primary:active{background:#124c40}
+@media(prefers-reduced-motion:reduce){.entry-action{transition:none}.entry-action:hover,.entry-action:active,.entry-action.entry-primary:active{transform:none}}
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
@@ -152,7 +161,7 @@ function render(){
  main.replaceChildren(document.querySelector('template').content.cloneNode(true))
  const card=main.querySelector('section')
  if(!/^(signup|signin)(-email)?$/.test(page)){
-  card.innerHTML="<h2>Let's get started.</h2><p>Create an account or try the planner as a guest.</p>"+link('signup','Create an account','primary')+link('signin','Sign in')+link('home','Continue as guest','link')+'<p class="entry-terms">By continuing, you accept the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Use</a>.</p>'
+  card.innerHTML="<h2>Let's get started.</h2><p>Create an account or try the planner as a guest.</p>"+link('signup','Create an account','primary entry-action entry-primary')+link('signin','Sign in','entry-action entry-secondary')+link('home','Continue as guest','entry-action entry-guest')+'<p class="entry-terms">By continuing, you accept the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Use</a>.</p>'
   return
  }
  const signup=page.startsWith('signup'), email=page.endsWith('-email')
