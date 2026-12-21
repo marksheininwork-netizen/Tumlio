@@ -115,4 +115,29 @@ sample.onclick=async()=>{
  }catch(e){show(e.label||"Svelte MCP did not verify",e.message,e.code||"unsupported");}
  finally{busy=sample.disabled=input.disabled=open.disabled=false;}
 };
+const fireSample=el("run-firecrawl-sample");
+fireSample.onclick=async()=>{
+ if(busy)return;
+ const endpoint="https://mcp.firecrawl.dev/v2/mcp", target="https://wholewren.com/";
+ input.value=endpoint;input.oninput();
+ busy=sample.disabled=fireSample.disabled=input.disabled=open.disabled=true;existing=null;tools=[];panel.hidden=true;out.hidden=true;
+ show("Checking Firecrawl MCP","Reading only the public Wholewren homepage. No account or API key is used.","checking");
+ try{
+  const c=rpcClient(endpoint), d=await c.list();
+  if(!Array.isArray(d.tools)||d.tools.length>16)throw Error("Firecrawl changed its public tool list.");
+  const matches=d.tools.filter(x=>x?.name==="firecrawl_scrape"), t=matches[0], schema=t?.inputSchema, p=schema?.properties||{}, req=schema?.required;
+  if(matches.length!==1||t.annotations?.readOnlyHint!==true||t.annotations?.destructiveHint!==false||schema?.type!=="object"||!Array.isArray(req)||req.slice().sort().join()!=="objective,url"||p.url?.type!=="string"||p.objective?.type!=="string"||p.formats?.type!=="array"||!p.formats?.items?.enum?.includes("markdown")||p.onlyMainContent?.type!=="boolean")throw Error("Firecrawl changed the verified read-only tool schema. No tool ran.");
+  const a=await c.call("firecrawl_scrape",{url:target,objective:"Read only the public Wholewren homepage and return its main informational text.",formats:["markdown"],onlyMainContent:true});
+  if(a.isError)throw Error("Firecrawl could not return a public result. No paid fallback ran.");
+  const text=(a.content||[]).filter(x=>x?.type==="text"&&typeof x.text==="string").slice(0,5).map(x=>x.text);
+  let objs=[a.structuredContent];for(const x of text)try{objs.push(JSON.parse(x));}catch{}
+  objs=objs.flatMap(o=>[o,o?.data,o?.result,o?.data?.data]);
+  const m=objs.find(o=>typeof o?.markdown==="string"&&o.markdown.trim());
+  const raw=m?.markdown||text.join("\n\n");
+  if((m?.metadata?.sourceURL&&m.metadata.sourceURL!==target)||(m?.metadata?.url&&m.metadata.url!==target)||!/(wholewren|local businesses)/i.test(raw)||raw.length<100)throw Error("Firecrawl didn’t return recognizable Wholewren homepage content.");
+  out.textContent=clean(raw,3300);out.hidden=false;
+  show("Firecrawl MCP returned Wholewren content","Verified a live public scrape through MCP. No account, API key, or AI was involved.","public-result");
+ }catch(e){show(e.label||"Firecrawl MCP did not verify",e.message,e.code||"unsupported");}
+ finally{busy=sample.disabled=fireSample.disabled=input.disabled=open.disabled=false;}
+};
 try{const saved=new URLSearchParams(location.hash.slice(1)).get("url");history.replaceState(null,"",location.pathname);if(saved&&endpointOf(saved))input.value=saved;}catch{}
