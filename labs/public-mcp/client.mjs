@@ -23,7 +23,8 @@ function rpcClient(url){
   const id=notify?undefined:++n;
   let r;try{r=await fetch(url,{method:"POST",mode:"cors",cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",signal:AbortSignal.timeout(10500),headers:{"content-type":"application/json","accept":"application/json, text/event-stream",...(method==="initialize"?{}:{"mcp-protocol-version":version}),...(session?{"mcp-session-id":session}:{})},body:JSON.stringify({jsonrpc:"2.0",id,method,params})});}
   catch{throw Error("Direct browser connection unavailable. The server may block CORS, or be offline; no proxy or account fallback ran.");}
-  if(r.status===401||r.status===403)throw Error("This server requires sign-in or denies browser access. No credentials were sent.");
+  if(r.status===401){const e=new Error("This server requires sign-in. No credentials were sent from the public Lab.");e.signIn=true;throw e;}
+  if(r.status===403)throw Error("The server denied direct browser access (HTTP 403). No credentials were sent.");
   if(r.status===429||r.status===402)throw Error("Provider limit reached. No paid fallback ran.");
   if(!r.ok||r.redirected)throw Error("The provider rejected the public MCP request.");
   if(notify){if(r.status!==202&&r.status!==204)throw Error("The server did not accept the MCP initialization notice.");void r.body?.cancel().catch(()=>{});return;}
@@ -66,7 +67,7 @@ open.onclick=async()=>{
   existing=x;tools=data.tools.filter(t=>t&&typeof t.name==="string"&&/^[a-zA-Z0-9_.-]{1,80}$/.test(t.name)).slice(0,30);
   picker.replaceChildren();tools.forEach((t,i)=>{const o=document.createElement("option");o.value=i;o.textContent=t.name;picker.append(o);});
   status.textContent=tools.length+" tool"+(tools.length===1?"":"s")+" discovered. No tool has run.";panel.hidden=false;render();
- }catch(e){status.textContent=e.message;}finally{busy=open.disabled=false;}
+ }catch(e){status.textContent=e.message;if(e.signIn){const a=document.createElement("a");a.href="https://tumlio.wholewren.com/?release=figma-mcp-01#home";a.target="_blank";a.rel="noopener noreferrer";a.textContent="Open Tumlio account connectors";status.append(document.createTextNode(" "),a);}}finally{busy=open.disabled=false;}
 };
 run.onclick=async()=>{
  if(busy||used||!existing||!agree.checked)return;const t=tools[Number(picker.value)];if(!approved(t))return;
