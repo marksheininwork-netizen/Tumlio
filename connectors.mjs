@@ -75,7 +75,7 @@ export function mountConnectors(root,{pilot=false,hasSession=false,runBrowserChe
  };
  reset.onclick=()=>{where.textContent='Location cleared.';reset.hidden=true;};
  let engine="kitesurf";
- const browser=el('section');browser.className='tc-plugin';browser.append(el('strong','Cloud browser · public-site check'),el('small','Uses Kitesurf to load a supported public page in the cloud. No Google login, browser cookies, form submissions, or open-ended control. Both cloud engines share 30 pilot checks per day; the provider can also limit usage.'));
+ const browser=el('section');browser.className='tc-plugin';browser.append(el('strong','Cloud browser · public-site check'),el('small','Loads a supported public page with the cloud engine you chose. No Google login, browser cookies, form submissions, or open-ended control. Both cloud engines share 30 pilot checks per day; the provider can also limit usage.'));
  if(pilot&&typeof runBrowserCheck==='function'){
   const pick=el('select');pick.setAttribute('aria-label','Site to check');for(const [id,labelText] of [['wholewren','Wholewren home'],['tumlio','Tumlio welcome']]){const o=el('option',labelText);o.value=id;pick.append(o);}
   const check=button('Run browser check'),feedback=status();browser.append(pick,check,feedback);
