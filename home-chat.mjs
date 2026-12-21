@@ -289,8 +289,10 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
  for(const [id,label] of Object.entries(types)){const opt=make('option',label);opt.value=id;type.append(opt);}
  name.maxLength=60;value.maxLength=300;
  for(const [label,control] of [['Connector type',type],['Display name (optional)',name],['Repository or HTTPS URL',value]]){const wrap=make('label',label);wrap.append(control);d.append(wrap);}
- const help=make('small'),popular=make('div'),checkURL=make('a','Check MCP URL in Lab');checkURL.hidden=true;checkURL.target='_blank';checkURL.rel='noopener noreferrer'; d.append(help,save,checkURL,popular,notice,rows);root.append(d);
- const refreshMcpLink=()=>{const target=type.value==='mcp'?customURL(value.value,true):null;checkURL.hidden=!target;if(target)checkURL.href='https://tumlio-mcp-lab.pages.dev/#url='+encodeURIComponent(target);else checkURL.removeAttribute('href');};
+ const help=make('small'),popular=make('div'),checkURL=make('a','Check public tools'),detect=make('button','Detect sign-in method');checkURL.hidden=true;checkURL.target='_blank';checkURL.rel='noopener noreferrer';detect.hidden=true;detect.type='button';d.append(help,save,detect,checkURL,popular,notice,rows);root.append(d);
+ const refreshMcpLink=()=>{const target=type.value==='mcp'?customURL(value.value,true):null;checkURL.hidden=!target;detect.hidden=!target||typeof inspectMcp!=='function';if(target)checkURL.href='https://tumlio-mcp-lab.pages.dev/#url='+encodeURIComponent(target);else checkURL.removeAttribute('href');};
+ const describeAuth=r=>r?.status==='needs-consent'&&r.accountConnected===false?r.provider+': '+r.authorization+'. '+r.clientRegistration+'. Scope'+(r.scopes.length===1?'':'s')+': '+r.scopes.join(', ')+'. '+(r.nextStep||'No account connected.'):'No reviewed server-side setup for this URL yet. Use Check public tools to test it without signing in.';
+ detect.onclick=async()=>{const target=type.value==='mcp'?customURL(value.value,true):null;if(!target||detect.disabled||typeof inspectMcp!=='function')return;detect.disabled=true;value.disabled=true;type.disabled=true;notice.textContent='Reading provider sign-in settings. No account will be connected.';try{notice.textContent=describeAuth(await inspectMcp(target));}catch(e){notice.textContent=e.message;}finally{detect.disabled=false;value.disabled=false;type.disabled=false;}};
  value.addEventListener('input',refreshMcpLink);type.addEventListener('change',refreshMcpLink);
  const docsURL='https://docs.mcp.cloudflare.com/mcp';
  const reviewed=new Map([[docsURL,['Cloudflare Docs','Pages deployment limits']],['https://learn.microsoft.com/api/mcp',['Microsoft Learn','Azure Functions plan overview']],['https://developers.openai.com/mcp',['OpenAI Developer Docs','Responses API text generation']],['https://mcp.deepwiki.com/mcp',['DeepWiki','octocat/Hello-World']],['https://mcp.context7.com/mcp',['Context7','React component props']]]);
@@ -321,7 +323,7 @@ function mountCustomConnectors(root,runDocs,putDraft,inspectMcp){
    if(item.value==='https://mcp.figma.com/mcp')box.append(make('small','For sign-in, use the Figma MCP identity test below.'));
    const state=make('p'),probe=make('button','Check compatibility');probe.type='button';state.setAttribute('role','status');
    if(typeof inspectMcp==='function')box.append(probe,state);
-   probe.onclick=async()=>{if(probe.disabled)return;probe.disabled=true;state.textContent='Checking public compatibility only…';try{const r=await inspectMcp(item.value);state.textContent=r.status==='needs-consent'?r.provider+': '+r.authorization+' detected. Advertised scopes: '+r.scopes.join(', ')+'. Account not connected.':'This endpoint needs review before Tumlio makes a request.';}catch(e){state.textContent=e.message;}finally{probe.disabled=false;}};
+   probe.onclick=async()=>{if(probe.disabled)return;probe.disabled=true;state.textContent='Checking public compatibility only…';try{const r=await inspectMcp(item.value);state.textContent=describeAuth(r);}catch(e){state.textContent=e.message;}finally{probe.disabled=false;}};
   }
   else{
    const info=reviewed.get(item.value),ask=make('input'),go=make('button','Run '+info[0]),answer=make('div');go.type='button';ask.maxLength=160;ask.setAttribute('aria-label',info[0]+' public MCP input');ask.placeholder=info[1];answer.setAttribute('role','status');
