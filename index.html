@@ -43,6 +43,7 @@ a,button,input{min-height:49px;margin-bottom:10px}
 footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;font-size:14px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;text-align:center}footer a{border:0;border-radius:8px;display:inline-flex;width:auto;min-height:44px;margin:0;padding:8px;color:#125a4e;text-decoration:underline;text-underline-offset:3px}footer p{margin:0;color:inherit;font-size:inherit}
 </style>
 <link rel="stylesheet" href="/home-chat.css">
+<link rel="stylesheet" href="/workspace.css?v=workspace-01">
 </head>
 <body>
 <main></main>
@@ -55,7 +56,8 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 <aside aria-hidden="true"><i>✓</i><i>✓</i><i>→</i></aside></header>
 <section aria-live="polite"></section>
 </template>
-<script>
+<script type="module">
+import {mountWorkspace,workspaceRoute} from "/workspace.mjs?v=workspace-01";
 // Set these to the public values from the Tumlio Supabase project.
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
@@ -103,7 +105,24 @@ async function renderGoogle(card, status, signup){
  }catch(error){if(mount.isConnected){mount.replaceChildren();status.textContent='Google sign-in is unavailable here right now. You can still use email.';}}
 }
 let clientPromise
-let currentTumlioSession=null;
+let currentTumlioSession=null,workspaceView=null;
+async function getTumlioSession(){
+ if(location.hostname.endsWith('.github.io'))return null;
+ const api=await auth(); const {data,error}=await api.getSession();if(error)throw error;
+ currentTumlioSession=data?.session??null;return currentTumlioSession;
+}
+async function saveTumlioProfile(expectedUser,changes){
+ const latest=await getTumlioSession(),user=latest?.user;
+ if(!user||user.id!==expectedUser)throw Error('Session changed');
+ const previous=user.user_metadata?.tumlio_profile;
+ const api=await auth();
+ const {error}=await api.updateUser({data:{tumlio_profile:{...(previous&&typeof previous==='object'?previous:{}),...changes}}});
+ if(error)throw error;
+}
+async function signOutTumlio(){
+ const api=await auth();const {error}=await api.signOut({scope:'local'});
+ if(error)throw error;currentTumlioSession=null;
+}
 function auth(){
  if(location.hostname.endsWith('.github.io'))return Promise.reject(Error('Shared preview origin'))
  if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.4')
@@ -123,19 +142,13 @@ function message(error, fallback){
 }
 function render(){
  const page=location.hash.slice(1)
- const home=page==='home'
- main.className=home?'home':''
- document.title=(home?'Home':page.startsWith('signup')?'Create account':page.startsWith('signin')?'Sign in':'Welcome')+' · Tumlio'
- if(home){
-  main.innerHTML='<div style="padding:24px">Opening Home…</div>';
-  import('/home-chat.mjs?v=github-mcp-sandbox-01').then(({mountHomeChat})=>{
-   if(location.hash!=='#home')return;
-   return mountHomeChat(main,{getAccessToken:async()=>{
-    try{if(currentTumlioSession?.access_token)return currentTumlioSession.access_token;const api=await auth();const {data}=await api.getSession();return data?.session?.access_token||null;}catch{return null;}
-   }});
-  }).catch(()=>{if(location.hash==='#home')main.textContent='Home is temporarily unavailable.';});
-  return;
+ if(workspaceRoute(page)){
+  main.className='tw-main';
+  if(!workspaceView)mountWorkspace(main,{getSession:getTumlioSession,saveProfile:saveTumlioProfile,signOut:signOutTumlio,onReady:fn=>{workspaceView=fn;}});
+  void workspaceView(page);return;
  }
+ workspaceView=null;main.className='';
+ document.title=(page.startsWith('signup')?'Create account':page.startsWith('signin')?'Sign in':'Welcome')+' · Tumlio';
  main.replaceChildren(document.querySelector('template').content.cloneNode(true))
  const card=main.querySelector('section')
  if(!/^(signup|signin)(-email)?$/.test(page)){
@@ -148,7 +161,7 @@ function render(){
  }
  const title=signup?'Create an account':'Sign in'
  card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
- (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>'+(signup?'<label>Username (optional)<input name="username" maxlength="32" autocomplete="username"></label>':'')+'<button class="primary">Send code</button></form>':
+ (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>' +'<button class="primary">Send code</button></form>':
  (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="primary" data-google>Continue with Google</button>')+link(page+'-email','Continue with email'))+
  '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome','← Back','link')
  const status=card.querySelector('small'), button=card.querySelector('button')
@@ -176,8 +189,7 @@ function render(){
  const send=async(details)=>{
   const api=await auth()
   const {error}=await api.signInWithOtp({email:details.email,options:{
-   shouldCreateUser:signup,emailRedirectTo:redirect,
-   ...(signup&&details.username?{data:{username:details.username}}:{})
+   shouldCreateUser:signup,emailRedirectTo:redirect
   }})
   if(error)throw error
   lastSent=Date.now()
@@ -199,7 +211,7 @@ function render(){
     return
    }
    status.textContent='Requesting a code…'
-   const details={email:String(d.get('email')||'').trim(),username:String(d.get('username')||'').trim().slice(0,32)}
+   const details={email:String(d.get('email')||'').trim()}
    await send(details)
    if(!card.isConnected)return
    identity=details
