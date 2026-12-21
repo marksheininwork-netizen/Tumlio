@@ -601,7 +601,7 @@ async function bufferMcpEntry(request,env,network){
   }
   const p=await bufferOAuthPilot(env,network,data.operation==='begin');
   return ok(data.operation==="begin"?await p.begin(env.HOME_OPERATOR_ID):await p.finish(env.HOME_OPERATOR_ID,data));
- }catch(e){const detail=typeof e?.diagnostic==="string"&&/^registration-[a-z0-9-]{1,60}$/.test(e.diagnostic)?e.diagnostic:e?.name==="TypeError"?"connection-transport":"connection-verification";return ok({error:"Buffer did not complete the one-time connection ("+detail+"). No account data was sent to AI."},409);}
+ }catch(e){const detail=typeof e?.diagnostic==="string"&&/^registration-[a-z0-9-]{1,60}$/.test(e.diagnostic)?e.diagnostic:e?.name==="TypeError"?"connection-transport":"connection-verification";return ok({error:"Buffer did not complete the one-time connection ("+detail+")."+(typeof e?.publicDetail==="string"&&/^[A-Za-z0-9 .:_-]{1,155}$/.test(e.publicDetail)?" "+e.publicDetail:"")+" No account data was sent to AI."},409);}
 }
 
 
