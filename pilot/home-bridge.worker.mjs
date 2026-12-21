@@ -569,6 +569,7 @@ async function figmaMcpEntry(request,env,network){
  if(!await authorized(request,env,network))return ok({error:"Figma MCP is limited to the approved account."},403);
  const data=await body(request);
  if(!data||!["begin","finish"].includes(data.operation))return ok({error:"Choose a Figma MCP action."},400);
+ if(data.operation==="begin"&&env.FIGMA_MCP_CLIENT_APPROVED!=="yes")return ok({error:"Figma has not approved Tumlio as a custom MCP client. No login or account access was attempted."},409);
  try{
   if(data.operation==="begin"){
    if(data.acceptOneTimeRead!==true)return ok({error:"Confirm the one-time read-only test."},400);
@@ -579,7 +580,7 @@ async function figmaMcpEntry(request,env,network){
   }
   const p=await figmaOAuthPilot(env,network,data.operation==='begin');
   return ok(data.operation==="begin"?await p.begin(env.HOME_OPERATOR_ID):await p.finish(env.HOME_OPERATOR_ID,data));
- }catch{return ok({error:"Figma did not complete the one-time connection. No account data was sent to AI."},409);}
+ }catch(e){const detail=typeof e?.diagnostic==="string"&&/^registration-[a-z0-9-]{1,60}$/.test(e.diagnostic)?e.diagnostic:e?.name==="TypeError"?"connection-transport":"connection-verification";return ok({error:"Figma did not complete the one-time connection ("+detail+"). No account data was sent to AI."},409);}
 }
 
 
