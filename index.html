@@ -7,6 +7,7 @@
 <meta name="description" content="Tumlio by Wholewren is an early preview of a tool for turning ideas into practical first steps. Explore as a guest or create an account.">
 <link rel="canonical" href="https://tumlio.wholewren.com/">
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@500&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap');
 *{box-sizing:border-box}
 body{margin:0;color:#142b29;font:16px/1.55 Inter,Arial,sans-serif;background:linear-gradient(140deg,#9fd9bd,#e1f0e2 45%,#f8f7f2 86%) fixed}
@@ -59,6 +60,14 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 .entry-auth form label{display:block}
 .entry-auth form input{background:#fff;border-color:#aacebf}
 .entry-auth form .entry-action{margin-block-start:8px}
+.entry-auth .entry-provider{font-family:"Google Sans",Roboto,Arial,sans-serif;font-weight:500;font-size:14px;letter-spacing:.1px;min-height:40px;background:#fff;color:#1f1f1f;border-color:#747775;box-shadow:none;position:relative}
+.entry-auth .entry-provider .entry-icon{position:absolute;inset-inline-start:12px;width:18px;height:18px;flex-basis:auto}
+@media(hover:hover){.entry-auth .entry-provider:hover{background:#f4f8f6;transform:none;box-shadow:none}}
+.entry-auth .entry-provider:active{background:#e6f1eb;transform:none}
+.entry-auth .entry-return{display:inline-flex;align-items:center;gap:6px;align-self:center;justify-content:center;width:auto;min-height:44px;margin:4px auto 0;padding:7px 12px;border:0;border-radius:10px;color:#285c51;background:transparent;text-decoration:none;font-size:.84rem}
+.entry-auth .entry-return .entry-icon{width:16px;height:16px;flex-basis:16px}
+.entry-auth .entry-return:hover{text-decoration:underline;text-underline-offset:3px;box-shadow:none;background:#eff5f1}
+.entry-auth .entry-return:active{background:#e1eee6}
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
@@ -130,7 +139,7 @@ async function renderGoogle(card, status, signup){
    finally{exchanging=false;}
   }});
   mount.replaceChildren();
-  google.renderButton(mount,{type:'standard',theme:'outline',size:'large',shape:'pill',text:signup?'signup_with':'continue_with',logo_alignment:'left',width:Math.max(200,Math.min(360,Math.floor(mount.clientWidth||300)))});
+  google.renderButton(mount,{type:'standard',theme:'outline',size:'large',shape:'pill',text:signup?'signup_with':'signin_with',logo_alignment:'left',width:Math.max(200,Math.min(360,Math.floor(mount.clientWidth||300)))});
  }catch(error){if(mount.isConnected){mount.replaceChildren();status.textContent='Google sign-in is unavailable here right now. You can still use email.';}}
 }
 let clientPromise
@@ -192,8 +201,8 @@ function render(){
  card.classList.add('entry-auth');
  card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
  (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>' +'<button class="primary entry-action entry-primary">'+entryLabel('email','Send code')+'</button></form>':
- (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="entry-action entry-secondary" data-google>Continue with Google</button>')+link(page+'-email',entryLabel('email','Continue with email'),'entry-action entry-secondary'))+
- '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome',entryLabel(email?'layers':'home','Back'),'entry-action entry-guest')
+ (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="entry-action entry-secondary" data-google>Continue with Google</button>')+link(page+'-email',entryLabel('email','Continue with email'),'entry-action entry-secondary entry-provider'))+
+ '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome',entryLabel(email?'layers':'home',email?(signup?'Other sign-up options':'Other sign-in options'):'Return to welcome'),'entry-return')
  const status=card.querySelector('small'), button=card.querySelector('button')
  if(callbackNotice){status.textContent=callbackNotice;callbackNotice=''}
  if(!email){
