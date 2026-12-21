@@ -70,7 +70,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
-<link rel="stylesheet" href="/tumlio-workspace-unified-01.css">
+<link rel="stylesheet" href="/tumlio-workspace-business-01.css">
 <link rel="stylesheet" href="/tumlio-controls.css?v=1">
 </head>
 <body class="tumlio-ui">
@@ -85,7 +85,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 <section aria-live="polite"></section>
 </template>
 <script type="module">
-import {mountWorkspace,workspaceRoute} from "/workspace-unified-01.mjs";
+import {mountWorkspace,workspaceRoute} from "/workspace-business-01.mjs";
 // Set these to the public values from the Tumlio Supabase project.
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
@@ -158,14 +158,27 @@ async function saveTumlioProfile(expectedUser,changes){
  const {error}=await api.updateUser({data:{tumlio_profile:{...(previous&&typeof previous==='object'?previous:{}),...changes}}});
  if(error)throw error;
 }
+async function tumlioBusiness(expectedUser,value){
+ const latest=await getTumlioSession();
+ if(latest?.user?.id!==expectedUser)throw Error('Session changed');
+ const table=(await client()).from('tumlio_businesses');
+ if(value===undefined){
+  const {data,error}=await table.select('snapshot').eq('user_id',expectedUser).maybeSingle();
+  if(error)throw error;
+  return data?.snapshot??null;
+ }
+ const {data,error}=await table.upsert({user_id:expectedUser,snapshot:value,updated_at:new Date().toISOString()},{onConflict:'user_id'}).select('user_id').single();
+ if(error||data?.user_id!==expectedUser)throw error||Error('Save not confirmed');
+}
 async function signOutTumlio(){
  const api=await auth();const {error}=await api.signOut({scope:'local'});
  if(error)throw error;currentTumlioSession=null;
 }
-function auth(){
+function auth(){return client().then(c=>c.auth);}
+function client(){
  if(location.hostname.endsWith('.github.io'))return Promise.reject(Error('Shared preview origin'))
  if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.105.0')
-  .then(({createClient})=>createClient(projectUrl,publishableKey,{auth:{flowType:'pkce',detectSessionInUrl:false,experimental:{passkey:true}}}).auth)
+  .then(({createClient})=>createClient(projectUrl,publishableKey,{auth:{flowType:'pkce',detectSessionInUrl:false,experimental:{passkey:true}}}))
   .catch(error=>{clientPromise=null;throw error})
  return clientPromise
 }
@@ -233,7 +246,7 @@ function render(){
  const page=location.hash.slice(1)
  if(workspaceRoute(page)){
   main.className='tw-main';
-  if(!workspaceView)mountWorkspace(main,{getSession:getTumlioSession,saveProfile:saveTumlioProfile,signOut:signOutTumlio,renderPasskeys:mountPasskeyEnrollment,onReady:fn=>{workspaceView=fn;}});
+  if(!workspaceView)mountWorkspace(main,{getSession:getTumlioSession,saveProfile:saveTumlioProfile,businessStore:tumlioBusiness,signOut:signOutTumlio,renderPasskeys:mountPasskeyEnrollment,onReady:fn=>{workspaceView=fn;}});
   void workspaceView(page);return;
  }
  workspaceView=null;main.className='';
