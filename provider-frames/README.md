@@ -1,0 +1,8 @@
+# Isolated Tumlio provider frames
+Publish this directory only to a distinct Pages origin with no application secrets, no authenticated Tumlio cookies or storage. Parent route ids: `puter` and `local`; entry paths `/puter/` and `/local/`. Embed only these exact URLs. Puter requires a setup click within frame and popups, e.g. sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox". Local uses only allow-scripts and allow-same-origin. Add exact frame origin to Home CSP frame-src; keep third-party scripts and model downloads out of authenticated Home. These two frames share an isolated origin as requested.
+ 
+Parent sends handshake after iframe load and checks exact event origin/source/channel/provider, then uses ready/state and fresh random prompt ID. Send only the current typed plain text; never attach Home session, message history, files, or connector output. Display replies via textContent. Limit to 2400 input and 6000 output chars. Parent should have timeout and discard late or mismatched responses. Don't infer backend/account readiness from the iframe-ready event alone; wait for explicit state.ready. CSP denies embedding by any page other than canonical Tumlio. 
+ 
+Puter reads the explicit personal account allowance and does not enable billing, buy credits or fall back; prompts are processed by Puter. WebLLM pinned 0.2.89 uses the bundled registry's lightweight `SmolLM2-360M-Instruct-q4f32_1-MLC` option for compatibility. Model bytes downloaded only on explicit click. No hosted fallback. End-to-end provider availability/WebGPU download is unverified until deployed; validate from supported non-mobile Chrome on first smoke test.
+ 
+Run `node --test provider-frames/bridge.test.mjs` against transport fixtures.
