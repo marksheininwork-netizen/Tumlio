@@ -53,7 +53,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const readToken=async()=>typeof getAccessToken==='function'?await getAccessToken():null;
  async function call(path,opts={}){
   const token=await readToken(); if(path==='config') hasSession=Boolean(token);
-  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='browserless'?35000:['personal','github','github-sandbox','docs-mcp','vercel-mcp','figma-mcp'].includes(path)?35000:16000)});
+  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='browserless'?35000:['personal','github','github-sandbox','docs-mcp','vercel-mcp','figma-mcp','buffer-mcp'].includes(path)?35000:16000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Chat is not available here yet.');return d;
  }
  let mode='off',busy=false,hasSession=false,thread=crypto.randomUUID(),pending=null;
@@ -125,6 +125,15 @@ export async function mountHomeChat(root,{getAccessToken}={}){
   const showError=e=>{state.textContent=e.message;start.disabled=e.message.includes('has not approved Tumlio');};
   start.onclick=async()=>{if(start.disabled)return;start.disabled=true;state.textContent='Preparing Figma sign-in…';try{const r=await call('figma-mcp',{method:'POST',body:{operation:'begin',acceptOneTimeRead:true}});const u=new URL(r.authorizationUrl);if(u.origin!=='https://www.figma.com'||u.pathname!=='/oauth/mcp')throw Error('Unexpected Figma sign-in URL.');location.assign(u.href);}catch(e){showError(e);}};
   try{const saved=sessionStorage.getItem('tumlio.figma.mcp.callback.v1');if(saved){sessionStorage.removeItem('tumlio.figma.mcp.callback.v1');const value=JSON.parse(saved);if(value&&typeof value.state==='string'){connection.open=true;start.disabled=true;state.textContent='Verifying with Figma…';void call('figma-mcp',{method:'POST',body:{operation:'finish',state:value.state,code:value.code,issuer:value.issuer,error:value.error}}).then(r=>{start.disabled=false;state.textContent=r.status==='verified'?'Verified: Figma sign-in and the identity check passed. Temporary token revoked.':r.status==='cancelled'?'Figma sign-in was cancelled.':r.signInVerified?('Sign-in passed; identity check '+(r.liveReadVerified?'passed':'was not confirmed')+'; temporary token revocation '+(r.temporaryTokenRevoked?'confirmed.':'not confirmed.')):'Figma did not confirm the one-time test.';}).catch(showError);}}}catch{}
+ }
+
+ if(mode==='pilot'){
+  const vp=make('section','','tc-plugin'),state=make('p'),start=make('button','Sign in to Buffer for one read-only test');
+  state.setAttribute('role','status');start.type='button';
+  vp.append(make('strong','Buffer MCP · one-time account test'),make('small','Buffer handles sign-in. Tumlio asks only for account:read, checks your account identity with get_account, and discards the temporary token. No posts, drafts, publishing or AI sharing.'),start,state);connectionList.append(vp);
+  const showError=e=>{state.textContent=e.message;start.disabled=false;};
+  start.onclick=async()=>{if(start.disabled)return;start.disabled=true;state.textContent='Preparing Buffer sign-in…';try{const r=await call('buffer-mcp',{method:'POST',body:{operation:'begin',acceptOneTimeRead:true}});const u=new URL(r.authorizationUrl);if(u.origin!=='https://auth.buffer.com'||u.pathname!=='/auth')throw Error('Unexpected Buffer sign-in URL.');location.assign(u.href);}catch(e){showError(e);}};
+  try{const saved=sessionStorage.getItem('tumlio.buffer.mcp.callback.v1');if(saved){sessionStorage.removeItem('tumlio.buffer.mcp.callback.v1');const value=JSON.parse(saved);if(value&&typeof value.state==='string'){connection.open=true;start.disabled=true;state.textContent='Verifying with Buffer…';void call('buffer-mcp',{method:'POST',body:{operation:'finish',state:value.state,code:value.code,issuer:value.issuer,error:value.error}}).then(r=>{start.disabled=false;state.textContent=r.status==='verified'?'Verified: Buffer sign-in and the expected account check passed. Tumlio did not save the temporary token.':r.status==='cancelled'?'Buffer sign-in was cancelled.':r.signInVerified?('Sign-in passed, but the live account read was not confirmed ('+r.diagnostic+'). Tumlio did not save the temporary token.'):'Buffer did not confirm the one-time test.';}).catch(showError);}}}catch{}
  }
 
  if(mode==='pilot')void mountSlackPilot(connectionList,body=>call('slack',{method:'POST',body}));
