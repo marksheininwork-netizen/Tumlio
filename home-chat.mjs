@@ -50,7 +50,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const readToken=async()=>typeof getAccessToken==='function'?await getAccessToken():null;
  async function call(path,opts={}){
   const token=await readToken(); if(path==='config') hasSession=Boolean(token);
-  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='personal'?27000:16000)});
+  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='browserless'?35000:path==='personal'?27000:16000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Chat is not available here yet.');return d;
  }
  let mode='off',busy=false,hasSession=false,thread=crypto.randomUUID(),pending=null;
@@ -90,7 +90,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  window.addEventListener('pagehide',()=>{runtimeKeys.clear();keyField.value='';consent.checked=false;describe();},{once:true});
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
- mountConnectors(connectionList,{pilot:mode==='pilot',runBrowserCheck:site=>call('browser-check',{method:'POST',body:{site}})});
+ mountConnectors(connectionList,{pilot:mode==='pilot',hasSession,runBrowserCheck:site=>call('browser-check',{method:'POST',body:{site}}),runBrowserless:body=>call('browserless',{method:'POST',body})});
  if(mode==='pilot'){
   const localKey='tumlio.private-pilot.thread';
   try{const prior=localStorage.getItem(localKey); if(/^[0-9a-f-]{36}$/i.test(prior||''))thread=prior; else localStorage.setItem(localKey,thread);}catch{}

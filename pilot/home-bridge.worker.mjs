@@ -183,16 +183,17 @@ const PILOT_ORIGIN='https://tumlio-planner-pilot.marksheininwork.workers.dev';
 const HEAD={'cache-control':'no-store','content-type':'application/json; charset=utf-8','x-content-type-options':'nosniff'};
 const ok=(obj,s=200)=>new Response(JSON.stringify(obj),{status:s,headers:HEAD});
 const validId=x=>typeof x==='string'&&/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(x);
-async function authorized(request,env,network){
+async function verifiedUser(request,env,network){
  const bearer=request.headers.get('authorization')||'';
  if(!/^Bearer [A-Za-z0-9._-]{30,8192}$/.test(bearer))return false;
- if(!validId(env.HOME_OPERATOR_ID)||!env.SUPABASE_PUBLISHABLE_KEY||!env.PILOT_TOKEN)return false;
+ if(!env.SUPABASE_PUBLISHABLE_KEY)return null;
  try{
   const verified=await network(AUTH_ORIGIN+'/auth/v1/user',{headers:{authorization:bearer,apikey:env.SUPABASE_PUBLISHABLE_KEY},redirect:'manual',signal:AbortSignal.timeout(6000)});
   if(!verified.ok)return false;
-  const user=await verified.json();return user.id===env.HOME_OPERATOR_ID&&Boolean(user.email_confirmed_at);
+  const user=await verified.json();return validId(user.id)&&Boolean(user.email_confirmed_at)?user.id:null;
  }catch{return false;}
 }
+async function authorized(request,env,network){return Boolean(validId(env.HOME_OPERATOR_ID)&&env.PILOT_TOKEN&&await verifiedUser(request,env,network)===env.HOME_OPERATOR_ID);}
 async function body(request){
  if(!/^application\/json(?:$|;)/i.test(request.headers.get('content-type')||''))return null;
  const rd=request.body?.getReader();if(!rd)return null;
@@ -287,6 +288,89 @@ export async function browserCheck(request,env,network=fetch){
  }catch{return ok({error:"The cloud browser check timed out or is unavailable."},503);}
 }
 
+
+const BL_ENDPOINT="https://mcp.browserless.io/mcp";
+const BL_PUPPETEER=`export default async ({page,context})=>{
+ const origin=new URL(context.url).origin;
+ await page.setRequestInterception(true);
+ page.on("request",r=>{try{const u=new URL(r.url());if(u.origin!==origin||r.method()!=="GET")return r.abort();return r.continue();}catch{return r.abort();}});
+ const r=await page.goto(context.url,{waitUntil:"domcontentloaded",timeout:10000});
+ if(!r||new URL(page.url()).origin!==origin||r.status()<200||r.status()>=400)throw Error("Public site did not load");
+ return {title:await page.title(),url:page.url(),status:r.status()};
+}`;
+async function readBLResponse(r){
+ const ct=r.headers.get("content-type")||"";
+ if(!r.body)return null;
+ if(!ct.includes("text/event-stream"))return await r.json();
+ const rd=r.body.getReader(),d=new TextDecoder();let buffer="",size=0;
+ try{while(true){const {done,value}=await rd.read();if(done)break;size+=value.length;if(size>64000)throw Error("oversize");buffer+=d.decode(value,{stream:true}).replace(/\r/g,"");let next;
+ while((next=buffer.indexOf("\n\n"))>=0){const block=buffer.slice(0,next);buffer=buffer.slice(next+2);const line=block.split("\n").filter(x=>x.startsWith("data:")).map(x=>x.slice(5).trim()).join("\n");if(!line)continue;const data=JSON.parse(line);if(data?.id!==undefined)return data;}}
+ const final=buffer.split("\n").filter(x=>x.startsWith("data:")).map(x=>x.slice(5).trim()).join("\n");return final?JSON.parse(final):null;
+ }finally{await rd.cancel().catch(()=>{});}
+}
+function blValues(result){
+ if(!result||result.isError)return [];
+ const values=[];if(result.structuredContent)values.push(result.structuredContent);
+ for(const part of (result.content||[]).slice(0,8)){if(part.type!=="text"||typeof part.text!=="string"||part.text.length>16000)continue;try{values.push(JSON.parse(part.text));}catch{values.push(part.text);}}
+ if(!values.length&&typeof result==="object"&&!Object.hasOwn(result,"content"))values.push(result);
+ return values;
+}
+export function blFreePlan(result){
+ function parse(x,depth=0){
+  if(depth>4||!x)return [];
+  if(typeof x==="string"){
+    const match=x.replace(/\*\*/g,"").match(/^\s*(?:\*\*)?(?:Plan|Subscription plan|Current plan)(?:\*\*)?\s*:\s*(?:\*\*)?([a-z0-9 _-]+?)(?:\*\*)?\s*$/im);
+    return match?[match[1].trim().toLowerCase()]:[];
+  }
+  if(typeof x!=="object"||Array.isArray(x))return [];
+  const out=[];
+  for(const name of ["plan","planName","plan_name","planSlug","plan_slug","planId","plan_id","tier","subscriptionPlan"]){const v=x[name];if(typeof v==="string")out.push(v.trim().toLowerCase());else if(v&&typeof v==="object")for(const key of ["name","slug","id","tier"]){if(typeof v[key]==="string")out.push(v[key].trim().toLowerCase());}}
+  for(const name of ["billing","account","subscription","result","data"])if(x[name])out.push(...parse(x[name],depth+1));
+  return out;
+ }
+ const markers=blValues(result).flatMap(x=>parse(x));
+ // An explicit plan identifier is required. A zero balance or a successful login is not enough.
+ return markers.some(x=>["free","free plan","free_plan"].includes(x))&&markers.every(x=>["free","free plan","free_plan"].includes(x));
+}
+function blResult(result,expected){
+ for(const s of blValues(result)){const v=s?.result??s;
+  if(v&&typeof v==="object"&&v.url===expected&&Number.isInteger(v.status)&&v.status>=200&&v.status<400&&short(v.title,160))return {url:expected,status:v.status,title:short(v.title,160),engine:"Personal Browserless"};
+ }
+ return null;
+}
+async function browserlessUser(request,env,network=fetch){
+ if(request.method!=="POST")return ok({error:"Use POST."},405);
+ const uid=request.headers.get("origin")===HOME_SITE?await verifiedUser(request,env,network):null;
+ if(!uid)return ok({error:"Sign in to Tumlio first."},403);
+ const data=await body(request);
+ if(!data||typeof data.key!=="string"||!/^[a-zA-Z0-9._~-]{12,512}$/.test(data.key)||data.adultFree!==true||!["verify","run"].includes(data.action))return ok({error:"Use an eligible adult-owned Browserless Free account and enter its API key."},400);
+ if(data.action==="run"&&!Object.hasOwn(BROWSER_TARGETS,data.site))return ok({error:"Choose an approved public page."},400);
+ const at=Date.now(),day=Math.floor(at/86400000);
+ let session="",version="2025-03-26";
+ async function rpc(method,params,id){
+   const r=await network(BL_ENDPOINT,{method:"POST",headers:{authorization:"Bearer "+data.key,accept:"application/json, text/event-stream","content-type":"application/json","mcp-protocol-version":version,...(session?{"mcp-session-id":session}:{})},body:JSON.stringify({jsonrpc:"2.0",method,params,...(id?{id}:{})}),redirect:"manual",signal:AbortSignal.timeout(method==="tools/call"&&params.name==="browserless_function"?16000:4600)});
+   if(!r.ok)throw Error(r.status===401||r.status===403?"credentials":r.status===429?"limited":"provider");
+   session=r.headers.get("mcp-session-id")||session;if(!id)return null;
+   const obj=await readBLResponse(r);if(obj?.id!==id||obj?.error)throw Error("provider");return obj.result;
+ }
+ try{
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS browserless_user_quota (user_id TEXT NOT NULL, day INTEGER NOT NULL, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL, PRIMARY KEY(user_id,day))").run();
+  const budget=await env.DB.prepare("INSERT INTO browserless_user_quota(user_id,day,attempts,last_run) VALUES(?,?,1,?) ON CONFLICT(user_id,day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<100 AND last_run<=? RETURNING attempts").bind(uid,day,at,at-3000).first();
+  if(!budget)return ok({error:"Wait a few seconds between attempts. Tumlio caps this pilot at 100 actions per user per UTC day."},429);
+  const init=await rpc("initialize",{protocolVersion:version,capabilities:{},clientInfo:{name:"Tumlio Browserless pilot",version:"0.1.0"}},1);
+  if(!["2025-03-26","2025-06-18","2025-11-25","2024-11-05"].includes(init?.protocolVersion))return ok({error:"Browserless did not provide a supported connection."},502);
+  version=init.protocolVersion;await rpc("notifications/initialized",{},0);
+  const account=await rpc("tools/call",{name:"browserless_account",arguments:{action:"billing"}},2);
+  if(!blFreePlan(account))return ok({error:"Tumlio could not verify a Browserless Free plan for this key. No browser run was started."},409);
+  if(data.action==="verify")return ok({plan:"Free"});
+  const url=BROWSER_TARGETS[data.site];
+  const result=await rpc("tools/call",{name:"browserless_function",arguments:{code:BL_PUPPETEER,context:{url},timeout:12000}},3);
+  const view=blResult(result,url);
+  return view?ok(view):ok({error:"Browserless did not confirm the public-page check. Check your Free balance and retry later."},502);
+ }catch(e){return ok({error:e.message==="credentials"?"Browserless did not accept the key or its current allowance. No fallback ran.":e.message==="limited"?"Browserless is rate-limited right now. No fallback ran.":"Browserless did not complete this request. No fallback ran."},502);}
+ finally{if(session){try{await network(BL_ENDPOINT,{method:"DELETE",headers:{authorization:"Bearer "+data.key,"mcp-session-id":session,"mcp-protocol-version":version},redirect:"manual",signal:AbortSignal.timeout(1000)});}catch{}}}
+}
+
 async function homeEntry(request,env,ctx,network=fetch){
  const url=new URL(request.url);
  if(!url.pathname.startsWith("/api/home-chat/")) return legacyPilot.fetch(request,env,ctx);
@@ -298,7 +382,7 @@ async function homeEntry(request,env,ctx,network=fetch){
   if(target===AUTH_ORIGIN+"/auth/v1/user")return network(target,options);
   throw new Error("Unapproved host");
  };
- const r=url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
+ const r=url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
  const headers=new Headers(r.headers);for(const [k,v] of Object.entries(PROXY_POLICY))headers.set(k,v);
  return new Response(r.body,{status:r.status,headers});
 }

@@ -5,3 +5,5 @@
 .tchat [hidden]{display:none!important}.tc-personal{display:grid;grid-template-columns:1fr auto auto;gap:.65rem;align-items:end;margin:.85rem 0}.tc-personal label{font-size:.875rem}.tc-personal label:first-child input{display:block;width:100%;margin-top:.25rem;padding:.65rem;border:1px solid #c8d1df;border-radius:.65rem;background:white;color:#101827}.tc-personal label:last-child{grid-column:1/-1}.tc-card>a.tc-send{display:inline-block;text-decoration:none;margin:.5rem 0}@media(max-width:630px){.tc-personal{grid-template-columns:1fr 1fr}.tc-personal label:first-child{grid-column:1/-1}}
 
 .tc-plugin{padding:.75rem .85rem;border-top:1px solid #d5deeb;display:grid;gap:.45rem}.tc-plugin .tc-send{justify-self:start;margin-right:.35rem}.tc-plugin input{display:block;width:100%;padding:.55rem;border:1px solid #aeb9ca;border-radius:.65rem;margin:.25rem 0 .45rem}.tc-plugin-links{display:flex;flex-wrap:wrap;gap:.75rem}.tc-plugin small{display:block}
+
+.tc-plugin input.tc-check{display:inline;width:auto;margin-right:.35rem}

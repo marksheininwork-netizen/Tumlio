@@ -20,7 +20,7 @@ const el=(tag,text='')=>{const n=document.createElement(tag);n.textContent=text;
 const button=text=>{const b=el('button',text);b.type='button';b.className='tc-send';return b;};
 const status=()=>{const p=el('p');p.className='tc-status';p.setAttribute('role','status');return p;};
 const anchor=(text,url)=>{const a=el('a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
-export function mountConnectors(root,{pilot=false,runBrowserCheck}={}){
+export function mountConnectors(root,{pilot=false,hasSession=false,runBrowserCheck,runBrowserless}={}){
  const docs=el('section');docs.className='tc-plugin';docs.append(el('strong','Google Docs, Slides & Sheets'));
  if(!pilot){
   docs.append(el('small','Google Drive file creation is in private testing. Opening Google below does not share access with Tumlio.'));
@@ -83,5 +83,28 @@ export function mountConnectors(root,{pilot=false,runBrowserCheck}={}){
     catch(e){feedback.textContent=e.message;}finally{check.disabled=false;pick.disabled=false;}
   };
  }
- root.append(browser,docs,alerts,location);
+ const own=el('section');own.className='tc-plugin';own.append(el('strong','My Browserless · personal allowance'),el('small','Use your own Browserless Free account. Tumlio checks the plan before starting a browser. This pilot opens only listed public pages. It does not share cookies, sign in, submit forms, store a key, or switch to another provider.' ));
+ const help=el('div');help.className='tc-plugin-links';help.append(anchor('Create a free account','https://www.browserless.io/signup/email?plan=free'),anchor('Get your API key','https://www.browserless.io/account/'),anchor('Provider terms','https://www.browserless.io/terms-of-service'));own.append(help);
+ if(hasSession&&typeof runBrowserless==='function'){
+  const keyLabel=el('label','Browserless API key'),field=el('input');field.type='password';field.autocomplete='off';field.spellcheck=false;field.maxLength=512;keyLabel.append(field);
+  const witness=el('label'),approved=el('input');approved.type='checkbox';approved.className='tc-check';witness.append(approved,document.createTextNode(' I am of legal age to own this Browserless Free account and agree to use its allowance.'));
+  const verify=button('Verify Free account'),forget=button('Disconnect Browserless'),run=button('Run with my Browserless');
+  const picker=el('select');picker.setAttribute('aria-label','Site for personal Browserless');for(const [v,labelText] of [['wholewren','Wholewren home'],['tumlio','Tumlio welcome']]){const o=el('option',labelText);o.value=v;picker.append(o);}
+  const out=status();let key='',busy=false;
+  const refresh=()=>{forget.hidden=!key;run.disabled=busy||!key||!approved.checked;verify.disabled=busy||!approved.checked;picker.disabled=busy;field.disabled=busy;approved.disabled=busy;};
+  approved.onchange=()=>{if(!approved.checked)key='';refresh();};
+  verify.onclick=async()=>{if(busy||!approved.checked)return;const value=field.value.trim();if(!value){out.textContent='Enter the API key from your Browserless dashboard.';return;}
+   key='';busy=true;field.value='';refresh();out.textContent='Checking your account plan. This does not start a browser…';
+   try{const r=await runBrowserless({key:value,action:'verify',adultFree:true});if(r.plan!=='Free')throw Error('Free plan wasn’t confirmed.');key=value;out.textContent='Browserless Free verified for this tab.';}
+   catch(e){out.textContent=e.message;}finally{busy=false;refresh();}
+  };
+  forget.onclick=()=>{key='';field.value='';approved.checked=false;out.textContent='Browserless disconnected.';refresh();};
+  run.onclick=async()=>{if(busy||!key||!approved.checked)return;busy=true;refresh();out.textContent='Checking Free plan and loading the page in Browserless…';
+   try{const r=await runBrowserless({key,action:'run',site:picker.value,adultFree:true});out.textContent=r.title+' · HTTP '+r.status+' · check used your Browserless allowance.';}
+   catch(e){out.textContent=e.message;}finally{busy=false;refresh();}
+  };
+  window.addEventListener('pagehide',()=>{key='';field.value='';approved.checked=false;refresh();},{once:true});
+  own.append(keyLabel,witness,verify,forget,picker,run,out);refresh();
+ }else own.append(el('small','Sign in to Tumlio first to connect your account.'));
+ root.append(browser,own,docs,alerts,location);
 }
