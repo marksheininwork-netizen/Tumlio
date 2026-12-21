@@ -96,6 +96,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
   if(step===1){
    box.append(profileForm(p,true,async next=>{await saveProfile(u.id,next);await show('setup');}));
   }else if(step===2){
+   const next=E('button','Continue to business planner','tw-button tw-primary');next.type='button';next.onclick=()=>{onboardingStage=3;void show('setup');};box.append(next);
    renderPasskeys?.(box,u);
    box.append(publicRepoCard());
    for(const k of ['google','stripe']){
@@ -104,8 +105,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasske
     item.append(E('h2',services[k][0]),E('p',k==='google'?'Waiting for Google’s broader Workspace approval. Signing into Tumlio does not connect your files or Gmail.':'Stripe account authorization isn’t available yet. No live payment actions.'),b);
     box.append(item);
    }
-   const moreList=E('details','','tw-extra');moreList.append(E('summary','More connector options'),E('p','Slack, browser tools and Custom MCP are available from the workspace when applicable.'));box.append(moreList);
-   const next=E('button','Continue to business planner','tw-button tw-primary');next.type='button';next.onclick=()=>{onboardingStage=3;void show('setup');};box.append(next);
+
   }else{
    planner=section('Business planner','Continue your launch checklist or rank a different idea.');
    const build=E('div','','tw-plan-stage');
