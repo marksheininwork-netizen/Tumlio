@@ -1,0 +1,8 @@
+/puter/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://js.puter.com; style-src 'self'; connect-src https://puter.com https://*.puter.com; frame-src https://puter.com https://*.puter.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https://tumlio.wholewren.com
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+/local/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com; worker-src 'self' blob:; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https://tumlio.wholewren.com
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
