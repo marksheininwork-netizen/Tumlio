@@ -85,7 +85,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 <section aria-live="polite"></section>
 </template>
 <script type="module">
-import {mountWorkspace,workspaceRoute} from "/workspace.mjs?v=controls-01";
+import {mountWorkspace,workspaceRoute} from "/workspace.mjs?v=passkeys-01";
 // Set these to the public values from the Tumlio Supabase project.
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
@@ -164,11 +164,61 @@ async function signOutTumlio(){
 }
 function auth(){
  if(location.hostname.endsWith('.github.io'))return Promise.reject(Error('Shared preview origin'))
- if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.49.4')
-  .then(({createClient})=>createClient(projectUrl,publishableKey,{auth:{flowType:'pkce',detectSessionInUrl:false}}).auth)
+ if(!clientPromise)clientPromise=import('https://esm.sh/@supabase/supabase-js@2.105.0')
+  .then(({createClient})=>createClient(projectUrl,publishableKey,{auth:{flowType:'pkce',detectSessionInUrl:false,experimental:{passkey:true}}}).auth)
   .catch(error=>{clientPromise=null;throw error})
  return clientPromise
 }
+
+const passkeysSupported=()=>useDirectGoogle&&window.isSecureContext&&typeof PublicKeyCredential!=='undefined'&&!!navigator.credentials?.get&&!!navigator.credentials?.create;
+let passkeyBusy=false;
+function passkeyMessage(err){
+ const code=err?.code||err?.cause?.code;
+ if(code==='passkey_disabled')return 'Passkeys aren’t available on this site yet. Use Google or email.';
+ if(err?.name==='NotAllowedError'||err?.name==='AbortError'||code==='ERROR_CEREMONY_ABORTED'||code==='ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY')return 'No passkey was used. Try again or use Google or email.';
+ return 'The passkey couldn’t be used. Try again or use Google or email.';
+}
+function mountPasskeyEnrollment(container,user){
+ if(!passkeysSupported()||!user?.id||user.is_anonymous)return;
+ const part=document.createElement('div');part.className='tw-choice';
+ const title=document.createElement('h2');title.textContent='Sign in faster with a passkey';
+ const intro=document.createElement('p');intro.textContent='Optional. Use Face ID, Touch ID, or your device PIN next time. Google and email will still work.';
+ const action=document.createElement('button');action.type='button';action.className='tw-button';action.innerHTML=entryLabel('key','Add a passkey');
+ const status=document.createElement('p');status.setAttribute('role','status');
+ action.onclick=async()=>{
+  if(passkeyBusy||action.disabled)return;
+  passkeyBusy=true;action.disabled=true;status.textContent='Opening your device’s passkey prompt…';
+  try{
+   const api=await auth(),verified=await api.getUser();
+   if(verified.error||verified.data?.user?.id!==user.id||verified.data?.user?.is_anonymous)throw new Error('Session changed');
+   if(!part.isConnected)return;
+   const r=await api.registerPasskey();
+   if(r.error||!r.data)throw r.error||new Error('Not confirmed');
+   if(part.isConnected){status.textContent='Passkey added. You can use it the next time you sign in.';action.hidden=true;}
+  }catch(err){if(part.isConnected)status.textContent=passkeyMessage(err);}
+  finally{passkeyBusy=false;if(part.isConnected&&!action.hidden)action.disabled=false;}
+ };
+ part.append(title,intro,action,status);container.append(part);
+}
+function mountPasskeySignIn(card,status){
+ if(!passkeysSupported())return;
+ const action=document.createElement('button');action.type='button';action.className='entry-action entry-secondary entry-provider';action.innerHTML=entryLabel('key','Sign in with a passkey');
+ const back=card.querySelector('.entry-return');card.insertBefore(action,back||status);
+ action.onclick=async()=>{
+  if(passkeyBusy||action.disabled)return;
+  passkeyBusy=true;action.disabled=true;status.textContent='Opening your device’s passkey prompt…';
+  try{
+   const api=await auth();
+   if(!card.isConnected)return;
+   const r=await api.signInWithPasskey();
+   if(r.error||!r.data?.session||!r.data?.user)throw r.error||new Error('No session');
+   currentTumlioSession=r.data.session;
+   if(card.isConnected)location.hash='home';
+  }catch(err){if(card.isConnected)status.textContent=passkeyMessage(err);}
+  finally{passkeyBusy=false;if(card.isConnected)action.disabled=false;}
+ };
+}
+
 const redirect = new URL(location.pathname,location.origin).href
 let callbackNotice=''
 function message(error, fallback){
@@ -183,7 +233,7 @@ function render(){
  const page=location.hash.slice(1)
  if(workspaceRoute(page)){
   main.className='tw-main';
-  if(!workspaceView)mountWorkspace(main,{getSession:getTumlioSession,saveProfile:saveTumlioProfile,signOut:signOutTumlio,onReady:fn=>{workspaceView=fn;}});
+  if(!workspaceView)mountWorkspace(main,{getSession:getTumlioSession,saveProfile:saveTumlioProfile,signOut:signOutTumlio,renderPasskeys:mountPasskeyEnrollment,onReady:fn=>{workspaceView=fn;}});
   void workspaceView(page);return;
  }
  workspaceView=null;main.className='';
@@ -207,7 +257,7 @@ function render(){
  const status=card.querySelector('small'), button=card.querySelector('button')
  if(callbackNotice){status.textContent=callbackNotice;callbackNotice=''}
  if(!email){
-  if(useDirectGoogle){void renderGoogle(card,status,signup);return;}
+  if(useDirectGoogle){if(!signup)mountPasskeySignIn(card,status);void renderGoogle(card,status,signup);return;}
   button.onclick=async()=>{
    if(button.disabled)return
    button.disabled=true

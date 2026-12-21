@@ -54,7 +54,7 @@ function profileForm(p,requiredPolicies,save){
  };
  return f;
 }
-export function mountWorkspace(root,{getSession,saveProfile,signOut,onReady}){
+export function mountWorkspace(root,{getSession,saveProfile,signOut,renderPasskeys,onReady}){
  const shell=E('div','','tw-shell'), rail=E('div','','tw-rail'),nav=E('nav','','tw-nav'),view=E('div','','tw-view');
  nav.setAttribute('aria-label','Workspace');const brand=internal('home','Tumlio','tw-brand');
  const icons={home:'▦',planner:'▤',connections:'◉',mcp:'◇',ai:'✧',profile:'◎',cookies:'◌'};
@@ -96,6 +96,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,onReady}){
   if(step===1){
    box.append(profileForm(p,true,async next=>{await saveProfile(u.id,next);await show('setup');}));
   }else if(step===2){
+   renderPasskeys?.(box,u);
    box.append(publicRepoCard());
    for(const k of ['google','stripe']){
     const item=E('article','','tw-choice'),b=E('button','Connect '+services[k][0],'tw-button');
@@ -144,7 +145,7 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,onReady}){
    s.append(cards(['github','google','stripe'],p));const ex=E('details','','tw-extra');ex.append(E('summary','More connectors'),cards(['slack','browser'],p),internal('mcp','Open Custom MCP'));ex.open=more;ex.ontoggle=()=>{more=ex.open;};s.append(ex);content.append(s);
   }else if(page==='profile'){
    const s=section('Profile',user?'Manage your account details.':'You’re browsing as a guest.');content.append(s);
-   if(user){s.append(profileForm(p,false,next=>saveProfile(uid,next)),internal('cookies','Cookies & storage'));
+   if(user){s.append(profileForm(p,false,next=>saveProfile(uid,next)),internal('cookies','Cookies & storage'));renderPasskeys?.(s,user);
     const b=E('button','Sign out','tw-button'),status=serverNote();b.onclick=async()=>{b.disabled=true;try{await signOut();location.hash='signin';}catch{b.disabled=false;status.textContent='Couldn’t sign out. Try again.';}};s.append(b,status);}
    else s.append(internal('signin','Sign in','tw-button tw-primary'),internal('signup','Create an account'));
   }else if(page==='cookies'){
