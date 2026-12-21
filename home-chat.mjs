@@ -1,4 +1,6 @@
 import { PROVIDERS } from './provider-catalog.mjs';
+const localLab='https://tumlio-local-ai.pages.dev/';
+const personalIds=new Set(['openai','openrouter']);
 const labels={setup:'Setup needed',evaluation:'Evaluation only',business:'Business connection',billing:'Billing required',pilot:'Private pilot'};
 function make(tag,text,cls){const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;}
 function link(url,label){const a=make('a',label);a.href=url;if(url.startsWith('https://')){a.target='_blank';a.rel='noopener noreferrer';}return a;}
@@ -22,7 +24,8 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const input=make('textarea');input.id='tc-message';input.name='message';input.required=true;input.maxLength=4000;input.placeholder='Describe what you want to build…';
  const row=make('div','','tc-row');const picker=make('label','AI provider');picker.htmlFor='tc-provider';
  const select=make('select');select.id='tc-provider';select.setAttribute('aria-describedby','tc-provider-detail');
- for(const p of PROVIDERS){const o=make('option',p.name);o.value=p.id;select.append(o);}
+ const catalog=[{...PROVIDERS[0],name:'Tumlio Free · hosted'},{id:'openai',name:'My OpenAI API key'},{id:'openrouter',name:'My OpenRouter key · free models'},{id:'local',name:'Download AI · on this device'},...PROVIDERS.filter(p=>!['cloudflare','openrouter'].includes(p.id))];
+ for(const p of catalog){const o=make('option',p.name);o.value=p.id;select.append(o);}
  picker.append(select);
  const send=make('button','Send','tc-send');send.type='submit';send.disabled=true;
  row.append(picker,send);form.append(messageLabel,input,row);
@@ -31,23 +34,55 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  const connection=make('details','','tc-section');const connectionList=make('div','','tc-links');connection.append(make('summary','Connections'),connectionList);
  for(const [name,note,url] of connectionRows){const el=make('div','','tc-link-row');const text=make('div');text.append(make('strong',name),make('small',note));el.append(text,link(url,'Open'));connectionList.append(el);}
  const retry=make('button','Retry saved message','tc-send');retry.type='button';retry.hidden=true;
- box.append(log,form,detail,status,retry,connection);area.append(box,make('p','Tumlio never switches providers or enables paid usage automatically.','tc-note'));root.replaceChildren(area);
+ const controls=make('div','','tc-personal');controls.hidden=true;
+ const keyLabel=make('label','Provider API key');keyLabel.htmlFor='tc-personal-key';
+ const keyField=make('input');keyField.id='tc-personal-key';keyField.type='password';keyField.autocomplete='off';keyField.spellcheck=false;keyField.maxLength=515;keyLabel.append(keyField);
+ const runtimeKeys=new Map();
+ const connect=make('button','Use key for this tab','tc-send');connect.type='button';
+ const forget=make('button','Disconnect','tc-send');forget.type='button';
+ const consentLabel=make('label');const consent=make('input');consent.type='checkbox';consentLabel.append(consent,document.createTextNode(' I understand OpenAI may bill my API account for messages I send.'));
+ const localLink=link(localLab,'Open on-device chat');localLink.className='tc-send';localLink.hidden=true;
+ controls.append(keyLabel,connect,forget,consentLabel);
+ box.append(log,form,detail,controls,localLink,status,retry,connection);area.append(box,make('p','Tumlio never switches providers or enables paid usage automatically.','tc-note'));root.replaceChildren(area);
  const readToken=async()=>typeof getAccessToken==='function'?await getAccessToken():null;
  async function call(path,opts={}){
   const token=await readToken(); if(path==='config') hasSession=Boolean(token);
-  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(16000)});
+  const r=await fetch(apiOrigin+'/api/home-chat/'+path,{method:opts.method||'GET',headers:{...(token?{authorization:'Bearer '+token}:{}),...(opts.body?{'content-type':'application/json'}:{})},...(opts.body?{body:JSON.stringify(opts.body)}:{}),signal:AbortSignal.timeout(path==='personal'?27000:16000)});
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Chat is not available here yet.');return d;
  }
  let mode='off',busy=false,hasSession=false,thread=crypto.randomUUID(),pending=null;
  const apiOrigin=location.origin==='https://tumlio.wholewren.com'?'https://tumlio-planner-pilot.marksheininwork.workers.dev':'';
  const describe=()=>{
-  const p=PROVIDERS.find(x=>x.id===select.value)||PROVIDERS[0];
+  const p=catalog.find(x=>x.id===select.value)||catalog[0];
+  const personal=personalIds.has(p.id);
+  controls.hidden=!personal||mode!=='pilot';localLink.hidden=p.id!=='local';
+  consentLabel.hidden=p.id!=='openai';forget.hidden=!runtimeKeys.has(p.id);
+  if(p.id==='local'){
+   detail.textContent='Opens a separate tab. Download a small model once, then chat on this device. No account or API key. The model is for short drafts, not background tasks.';
+   send.disabled=true;retry.hidden=true;return;
+  }
+  if(personal){
+   const connected=runtimeKeys.has(p.id);
+   detail.textContent=(connected?'Key held for this tab. ':mode==='pilot'?'Add a key to continue. ':'Personal keys are available in the private pilot. ')+(p.id==='openai'?'Your prompt goes to OpenAI and usage may be billed by OpenAI.':'OpenRouter routes your prompt to a free model. No paid fallback.');
+   detail.append(document.createTextNode(' Tumlio does not save these chats or keys. Each message is sent on its own.'));
+   send.disabled=busy||mode!=='pilot'||!connected||(p.id==='openai'&&!consent.checked);
+   retry.hidden=true;return;
+  }
   const ready=p.id==='cloudflare'&&(mode==='demo'||mode==='pilot');
   const flag=ready?(mode==='demo'?'Sample replies only':'Connected to the private pilot'):(labels[p.state]||'Not connected');
   detail.replaceChildren(make('strong',flag+'. '),document.createTextNode(p.detail+' '),link(p.url,'Setup details'));
   send.disabled=busy||!ready||Boolean(pending); retry.hidden=!(pending&&mode==='pilot');retry.disabled=busy||select.value!=='cloudflare';
  };
- select.onchange=()=>{status.textContent='';describe();};
+ select.onchange=()=>{keyField.value='';consent.checked=false;status.textContent='';describe();};
+ consent.onchange=describe;
+ connect.onclick=()=>{
+  const id=select.value,k=keyField.value.trim();
+  if(!personalIds.has(id)||mode!=='pilot'||busy)return;
+  if(!/^sk-[A-Za-z0-9_-]{16,512}$/.test(k)||(id==='openrouter')!==k.startsWith('sk-or-')){status.textContent='Enter a key issued by the selected provider.';return;}
+  runtimeKeys.set(id,k);keyField.value='';status.textContent='Key ready for this tab. It will be checked when you send a message.';describe();
+ };
+ forget.onclick=()=>{if(busy)return;runtimeKeys.delete(select.value);keyField.value='';consent.checked=false;status.textContent='Key disconnected.';describe();};
+ window.addEventListener('pagehide',()=>{runtimeKeys.clear();keyField.value='';consent.checked=false;describe();},{once:true});
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
  if(mode==='pilot'){
@@ -57,7 +92,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  }
  status.textContent=mode==='demo'?'Preview: no messages are saved or sent to an AI.':mode==='pilot'?(pending?'A message from this chat is still saved and waiting for a plan.':'Private test only. Use fictional examples.'):(hasSession?'This signed-in account does not have private pilot access.':'Sign in with the authorized Tumlio account to use private chat.');
  if(mode==='demo')connectionList.prepend(make('small','These are setup links in this preview; no accounts will be linked here.'));
- for(const o of select.options){const p=PROVIDERS.find(x=>x.id===o.value);o.textContent=p.name+' · '+(p.id==='cloudflare'&&mode==='demo'?'demo':p.id==='cloudflare'&&mode==='pilot'?'connected':labels[p.state]);}
+ for(const o of select.options){const p=catalog.find(x=>x.id===o.value);if(!personalIds.has(p.id)&&p.id!=='local')o.textContent=p.name+' · '+(p.id==='cloudflare'&&mode==='demo'?'demo':p.id==='cloudflare'&&mode==='pilot'?'connected':labels[p.state]);}
  describe();
  async function checkPlan(id){
   for(let i=0;i<8;i++){
@@ -84,6 +119,12 @@ export async function mountHomeChat(root,{getAccessToken}={}){
   busy=true;select.disabled=true;input.disabled=true;describe();status.textContent=mode==='demo'?'Loading sample…':'Saving your message…';
   let accepted=false;
   try{
+   if(personalIds.has(provider)){
+    status.textContent='Waiting for your provider…';
+    const result=await call('personal',{method:'POST',body:{provider,key:runtimeKeys.get(provider),message,billingAccepted:consent.checked}});
+    if(!area.isConnected)return;
+    add('You',message,'user');add(provider==='openai'?'OpenAI':'OpenRouter',result.answer);input.value='';status.textContent='Reply received. Personal AI messages are not saved by Tumlio.';return;
+   }
    const id=crypto.randomUUID();
    const data=await call('message',{method:'POST',body:{provider,id,thread,message}});
    accepted=true;add('You',message,'user');input.value='';

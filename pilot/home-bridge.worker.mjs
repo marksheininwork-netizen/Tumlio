@@ -27,7 +27,7 @@ function cleanPlan(value){
 async function processOne(env,id){
   if(env.LIVE_AI!=="yes")return;
   const now=Date.now(),start=now-(now%86400000);
-  const job=await env.DB.prepare("UPDATE planner_turns SET status='running',attempted=?,attempts=attempts+1 WHERE id=? AND (status='queued' OR (status='running' AND attempted<?)) AND attempts<3 AND (attempted IS NULL OR attempted<?) RETURNING *").bind(now,id,now-120000,now-120000).first();
+  const job=await env.DB.prepare("UPDATE planner_turns SET status='running',failure=NULL,attempted=?,attempts=attempts+1 WHERE id=? AND (status='queued' OR (status='running' AND attempted<?)) AND attempts<3 AND (attempted IS NULL OR attempted<?) RETURNING *").bind(now,id,now-120000,now-120000).first();
   if(!job)return;
   try {
     const budget=await env.DB.prepare("INSERT INTO planner_budget(day,attempts) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1 WHERE attempts<? RETURNING attempts").bind(start,DAILY_REQUEST_LIMIT).first();
@@ -233,6 +233,37 @@ async function relay(path,env,network,payload){
 const HOME_SITE="https://tumlio.wholewren.com";
 const PRIVATE_WORKER="https://tumlio-planner-pilot.marksheininwork.workers.dev";
 const PROXY_POLICY={"access-control-allow-origin":HOME_SITE,"access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"authorization, content-type","access-control-max-age":"600","vary":"Origin","cache-control":"no-store"};
+
+const PERSONAL = Object.freeze({
+ openai: {url:"https://api.openai.com/v1/chat/completions", model:"gpt-5.4-nano"},
+ openrouter: {url:"https://openrouter.ai/api/v1/chat/completions", model:"openrouter/free"}
+});
+export async function personalChat(request, env, network=fetch){
+ if(request.method!=="POST")return ok({error:"Use POST."},405);
+ if(request.headers.get("origin")!==HOME_SITE || !await authorized(request,env,network))
+  return ok({error:"Personal AI is available only in the signed-in pilot."},403);
+ const data=await body(request);
+ if(!data||!Object.hasOwn(PERSONAL,data.provider))return ok({error:"Choose OpenAI or OpenRouter."},400);
+ const {provider,key,message,billingAccepted}=data;
+ if(provider==="openai"&&billingAccepted!==true)return ok({error:"Confirm that your OpenAI API account may be charged."},400);
+ if(typeof key!=="string"||!/^sk-[A-Za-z0-9_-]{16,512}$/.test(key)|| (provider==="openrouter"&&!key.startsWith("sk-or-"))||(provider==="openai"&&key.startsWith("sk-or-")))
+  return ok({error:"Enter a key issued by the selected provider."},400);
+ if(typeof message!=="string"||!message.trim()||message.length>4000)return ok({error:"Enter up to 4,000 characters."},400);
+ const config=PERSONAL[provider];
+ const prompt={model:config.model,messages:[{role:"system",content:"You are Tumlio, a planning and writing assistant. Give concise, helpful answers. You cannot take external actions, connect accounts or publish."},{role:"user",content:message.trim()}]};
+ if(provider==="openai"){prompt.max_completion_tokens=600;prompt.store=false;}
+ else {prompt.max_tokens=500;prompt.provider={data_collection:"deny",max_price:{prompt:0,completion:0}};}
+ try{
+  const result=await network(config.url,{method:"POST",headers:{authorization:"Bearer "+key,"content-type":"application/json"},body:JSON.stringify(prompt),redirect:"manual",signal:AbortSignal.timeout(22000)});
+  if(result.status===401||result.status===403)return ok({error:"The provider did not accept this key or its permissions."},403);
+  if(result.status===402||result.status===429)return ok({error:"The provider reports a quota, rate limit, or billing restriction."},429);
+  if(!result.ok)return ok({error:"The chosen provider could not answer. No other provider was tried."},502);
+  const output=await result.json();
+  const answer=short(output?.choices?.[0]?.message?.content,8000);
+  return answer?ok({answer}):ok({error:"This provider did not return a usable reply."},502);
+ }catch{return ok({error:"The chosen provider did not respond. No other provider was tried."},502);}
+}
+
 async function homeEntry(request,env,ctx,network=fetch){
  const url=new URL(request.url);
  if(!url.pathname.startsWith("/api/home-chat/")) return legacyPilot.fetch(request,env,ctx);
@@ -244,7 +275,7 @@ async function homeEntry(request,env,ctx,network=fetch){
   if(target===AUTH_ORIGIN+"/auth/v1/user")return network(target,options);
   throw new Error("Unapproved host");
  };
- const r=await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
+ const r=url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
  const headers=new Headers(r.headers);for(const [k,v] of Object.entries(PROXY_POLICY))headers.set(k,v);
  return new Response(r.body,{status:r.status,headers});
 }
