@@ -1,0 +1,7 @@
+# Slack installation gates
+The private Tumlio Slack Read Pilot app was created in the Wholewren workspace. It requests public channel metadata and history only; it was not installed into Tumlio, and no access token or Slack content was retrieved. The callback URI in the manifest is reserved for the dedicated Tumlio flow but is not live.
+- Mount the exact same-origin callback and authenticated connect/disconnect endpoints. Use an expiring one-time state bound to the authenticated Tumlio account; restrict the test to the exact Wholewren Slack workspace, and then an explicit test channel allowlist.
+- Exchange the code at Slack oauth.v2.access on the server using the exact redirect URI. Check the granted bot scopes and exact workspace returned by Slack. Reject private channels, DMs, externally shared channels, and unexpected grants for this pilot. Restrict bot membership to a fictional test channel.
+- Since this app enables rotation, use encrypted connection storage and one serialized refresh per tenant; the previous refresh token cannot be replayed. Verify disconnect and expiry. Do not authorize chat:write, events or automatic publication. Test listed scopes and read only the synthetic test channel before exposing an AI tool.
+- Preserve client secrets only in managed server secrets. Never return tokens or Slack text from the verification endpoint.
+References: https://docs.slack.dev/authentication/using-token-rotation/ and https://docs.slack.dev/reference/methods/conversations.info/
