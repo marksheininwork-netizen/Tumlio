@@ -7,8 +7,6 @@
 <meta name="description" content="Tumlio by Wholewren is an early preview of a tool for turning ideas into practical first steps. Explore as a guest or create an account.">
 <link rel="canonical" href="https://tumlio.wholewren.com/">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700&display=swap');
 *{box-sizing:border-box}
 body{margin:0;color:#142b29;font:16px/1.55 Inter,Arial,sans-serif;background:linear-gradient(140deg,#9fd9bd,#e1f0e2 45%,#f8f7f2 86%) fixed}
 main{width:min(86%,1240px);margin:auto;min-height:calc(100svh - 88px);display:grid;align-items:center;grid-template-columns:1.13fr 1fr;gap:5%;position:relative;padding:150px 0 80px}
@@ -72,6 +70,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
+<link rel="stylesheet" href="/tumlio-theme.css?v=1">
 <link rel="stylesheet" href="/tumlio-controls.css?v=1">
 </head>
 <body class="tumlio-ui">
@@ -201,7 +200,7 @@ function render(){
  }
  const title=signup?'Create an account':'Sign in';
  card.classList.add('entry-auth');
- card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
+ card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Use Google or get a one-time code by email.')+'</p>'+
  (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>' +'<button class="primary entry-action entry-primary">'+entryLabel('email','Send code')+'</button></form>':
  (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="entry-action entry-secondary" data-google>Continue with Google</button>')+link(page+'-email',entryLabel('email','Continue with email'),'entry-action entry-secondary entry-provider'))+
  '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome',entryLabel('back','Back'),'entry-return')
