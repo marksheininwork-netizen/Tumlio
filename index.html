@@ -16,9 +16,6 @@ h1,h2{font-family:Poppins,Arial,sans-serif;line-height:1.16;letter-spacing:-.045
 h1{font-size:clamp(38px,4.15vw,61px)}span{display:block;color:#166a5c}
 p{color:#475f58;margin:16px 0 36px}
 header p{max-width:455px;font-size:18px;margin-top:30px}
-aside{display:flex;gap:12px;margin-top:82px}
-i{display:grid;place-items:center;width:96px;height:74px;background:#f8f7f2;border:1px solid #abcbb9;color:#166a5c;border-radius:17px;font: bold 26px Arial}
-i+i{transform:translateY(-28px);background:#e1f1e8}i:last-child{transform:translateY(-56px);background:#166a5c;color:white}
 section{background:#fdfffc;border:1px solid #d1e0d5;border-radius:24px;padding:clamp(28px,4vw,58px);min-height:510px;display:flex;flex-direction:column;justify-content:center;box-shadow:0 20px 60px #142b2909}
 h2{font-size:clamp(28px,2.5vw,36px)}
 a,button,input{font:inherit;color:inherit;border:1px solid #98b3a6;border-radius:40px;background:transparent;display:flex;align-items:center;justify-content:center;width:100%;min-height:56px;padding:10px 16px;margin:0 0 14px;text-decoration:none;font-weight:600;cursor:pointer}
@@ -37,10 +34,13 @@ main{display:flex;flex-direction:column;justify-content:center;gap:28px;width:mi
 img{position:static;width:165px;align-self:flex-start}
 header,section{width:100%}section{min-height:auto;padding:28px 22px}
 header p,p{font-size:15px;margin:12px 0 22px}header p{margin-bottom:0}
-h1{font-size:clamp(29px,8.5vw,42px)}aside{display:none}
+h1{font-size:clamp(29px,8.5vw,42px)}
 a,button,input{min-height:49px;margin-bottom:10px}
 }
 footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;font-size:14px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;text-align:center}footer a{border:0;border-radius:8px;display:inline-flex;width:auto;min-height:44px;margin:0;padding:8px;color:#125a4e;text-decoration:underline;text-underline-offset:3px}footer p{margin:0;color:inherit;font-size:inherit}
+.entry-terms{font-size:.83rem;text-align:center;line-height:1.55;margin:14px 0 0;color:#475f58}
+.entry-terms a{display:inline;width:auto;min-height:0;margin:0;padding:0;border:0;border-radius:3px;font-size:inherit;color:#125a4e;text-decoration:underline;text-underline-offset:3px}
+.entry-terms a:hover{box-shadow:none;color:#0a4035}
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
@@ -52,8 +52,8 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 <template>
 <img alt="Tumlio" src="data:image/webp;base64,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">
 <header><h1>From idea to<span>your own business.</span></h1>
-<p>Tumlio is being built to help people turn a business idea into practical first steps. This early preview lets you create an account, sign in, or look around as a guest. Planning tools aren’t available yet.</p>
-<aside aria-hidden="true"><i>✓</i><i>✓</i><i>→</i></aside></header>
+<p>Find a business idea that fits your goals, time, and budget. Tumlio ranks your options and turns the one you choose into a step-by-step launch plan.</p>
+</header>
 <section aria-live="polite"></section>
 </template>
 <script type="module">
@@ -152,18 +152,18 @@ function render(){
  main.replaceChildren(document.querySelector('template').content.cloneNode(true))
  const card=main.querySelector('section')
  if(!/^(signup|signin)(-email)?$/.test(page)){
-  card.innerHTML="<h2>Let's get started.</h2><p>Choose how you'd like to enter Tumlio.</p>"+link('signup','Create an account →','primary')+link('signin','Sign in')+link('home','Continue as guest →','link')
+  card.innerHTML="<h2>Let's get started.</h2><p>Create an account or try the planner as a guest.</p>"+link('signup','Create an account','primary')+link('signin','Sign in')+link('home','Continue as guest','link')+'<p class="entry-terms">By continuing, you accept the <a href="/privacy/">Privacy Policy</a> and <a href="/terms/">Terms of Use</a>.</p>'
   return
  }
  const signup=page.startsWith('signup'), email=page.endsWith('-email')
  if(location.hostname.endsWith('.github.io')){
-  card.innerHTML='<h2>Preview only</h2><p>Account sign-in needs Tumlio’s own secure website. You can still try the guest screen here.</p>'+link('home','Continue as guest →','primary')+link('welcome','← Back','link');return
+  card.innerHTML='<h2>Preview only</h2><p>Account sign-in needs Tumlio’s own secure website. You can still try the guest screen here.</p>'+link('home','Continue as guest','primary')+link('welcome','Back','link');return
  }
  const title=signup?'Create an account':'Sign in'
  card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
  (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>' +'<button class="primary">Send code</button></form>':
  (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="primary" data-google>Continue with Google</button>')+link(page+'-email','Continue with email'))+
- '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome','← Back','link')
+ '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome','Back','link')
  const status=card.querySelector('small'), button=card.querySelector('button')
  if(callbackNotice){status.textContent=callbackNotice;callbackNotice=''}
  if(!email){
