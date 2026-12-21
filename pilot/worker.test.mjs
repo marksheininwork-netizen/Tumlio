@@ -15,6 +15,7 @@ async function call(path,method="GET",body,auth=true){
 }
 assert.equal((await call("/health","GET",undefined,false))[0],401);
 assert.equal((await call("/health"))[1].externalActions,false);
+assert.equal((await call("/health"))[1].dailyRequestLimit,100);
 assert.equal((await call("/turns","POST",{thread,id,message:"Build a bakery site."}))[0],202);
 assert.equal((await call("/turns?thread="+thread))[1].turns[0].status,"queued");
 assert.equal((await call("/turns","POST",{thread,id,message:"Build a bakery site."}))[0],200);
@@ -25,6 +26,6 @@ assert.equal((await call("/turns?thread="+thread))[1].turns[0].output.title,"Sam
 assert.equal((await call("/retry","POST",{thread,id}))[0],200);
 assert.equal(calls,1);
 assert.equal(cleanPlan("not a plan"),null);
-for(let i=0;i<8;i++){const tid=crypto.randomUUID(),iid=crypto.randomUUID();await call("/turns","POST",{thread:tid,id:iid,message:"Another test."}); const row=(await call("/turns?thread="+tid))[1].turns[0];assert.equal(row.status,i===7?"queued":"ready");}
-assert.equal(calls,8);
+for(let i=0;i<100;i++){const tid=crypto.randomUUID(),iid=crypto.randomUUID();await call("/turns","POST",{thread:tid,id:iid,message:"Another test."}); const row=(await call("/turns?thread="+tid))[1].turns[0];assert.equal(row.status,i===99?"queued":"ready");}
+assert.equal(calls,100);
 console.log("Passed: auth, persistence, duplicate rejection, thread separation, queued->ready with mock AI, retry idempotency, invalid output and daily cap.");
