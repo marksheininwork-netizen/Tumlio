@@ -94,4 +94,25 @@ run.onclick=async()=>{
   out.textContent=clean(raw,4600);out.hidden=false;status.textContent="Public tool returned a result. Nothing was sent to AI.";
  }catch(e){status.textContent=e.message;}finally{busy=false;open.disabled=false;}
 };
+const sample=el("run-svelte-sample");
+sample.onclick=async()=>{
+ if(busy)return;
+ input.value="https://mcp.svelte.dev/mcp";input.oninput();
+ busy=sample.disabled=input.disabled=open.disabled=true;existing=null;tools=[];panel.hidden=true;out.hidden=true;
+ show("Running Svelte docs sample","Calling the official public list-sections tool with no user inputs.","checking");
+ try{
+  const connection=rpcClient("https://mcp.svelte.dev/mcp");
+  const discovered=await connection.list();
+  if(!Array.isArray(discovered.tools)||discovered.tools.length>24)throw Error("Svelte did not return the expected tool list.");
+  const matches=discovered.tools.filter(tool=>tool?.name==="list-sections"), tool=matches[0];
+  if(matches.length!==1||!approved(tool)||Object.keys(tool.inputSchema?.properties||{}).length!==0||(tool.inputSchema?.required?.length||0)!==0)throw Error("Svelte changed the read-only sample; no tool was run.");
+  const answer=await connection.call("list-sections",{});
+  if(answer.isError)throw Error("Svelte returned an error for its docs sample.");
+  const raw=(answer.content||[]).filter(x=>x?.type==="text"&&typeof x.text==="string").slice(0,4).map(x=>x.text).join("\n\n");
+  if(!raw.trim())throw Error("Svelte returned no readable documentation.");
+  out.textContent=clean(raw,4600);out.hidden=false;
+  show("Svelte MCP returned documentation","Verified a live tool result. No account or AI was involved.","public-result");
+ }catch(e){show(e.label||"Svelte MCP did not verify",e.message,e.code||"unsupported");}
+ finally{busy=sample.disabled=input.disabled=open.disabled=false;}
+};
 try{const saved=new URLSearchParams(location.hash.slice(1)).get("url");history.replaceState(null,"",location.pathname);if(saved&&endpointOf(saved))input.value=saved;}catch{}
