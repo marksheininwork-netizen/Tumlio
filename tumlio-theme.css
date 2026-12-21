@@ -110,7 +110,7 @@ body.tumlio-ui .entry-terms{border-top:1px solid #e3eae7;padding-top:12px;font-s
 
 /* Match Google's supported large outline control (40px); the provider owns its inner label. */
 body.tumlio-ui main .entry-auth .google-entry{width:100%;max-width:360px;min-height:40px;min-width:0;color:#202124;margin:0 auto 11px}
-body.tumlio-ui main .entry-auth .entry-provider{
+body.tumlio-ui main section.entry-auth :is(a,button).entry-action.entry-provider{
  box-sizing:border-box;width:100%;max-width:360px;height:40px;min-height:40px;padding:0 36px;margin:0 auto 11px;
  font-size:14px;font-weight:500;line-height:20px;letter-spacing:.25px;color:#202124;
 }
