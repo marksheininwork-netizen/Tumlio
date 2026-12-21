@@ -1,5 +1,6 @@
 
 import {mountHomeChat} from './home-chat.mjs?v=workspace-01';
+import {mountPlanner} from './business-planner.mjs?v=business-01';
 export const POLICY='2026-12-21';
 export const PROFILE_ROLLOUT='2026-12-21T19:25:00Z';
 export const needsSetup=(user,p=profileOf(user))=>Boolean(user&&(!p.accepted||!p.completed)&&(p.accepted||Date.parse(user.created_at)>=Date.parse(PROFILE_ROLLOUT)));
@@ -10,7 +11,7 @@ export const services={
  slack:['Slack','Selected channels only. No sending.'],
  browser:['Browser tools','Public-page checks and bring-your-own browser options.'],
 };
-export const pages={home:'Home',connections:'Connectors',mcp:'Custom MCP',ai:'AI models',profile:'Profile',cookies:'Cookies',...Object.fromEntries(Object.entries(services).map(([k,v])=>[k,v[0]]))};
+export const pages={home:'Home',planner:'Business planner',connections:'Connectors',mcp:'Custom MCP',ai:'AI models',profile:'Profile',cookies:'Cookies',...Object.fromEntries(Object.entries(services).map(([k,v])=>[k,v[0]]))};
 export const workspaceRoute=p=>Object.hasOwn(pages,p)||p==='setup';
 export function profileOf(user){
  const m=user?.user_metadata||{},p=m.tumlio_profile||{};
@@ -56,50 +57,76 @@ function profileForm(p,requiredPolicies,save){
 export function mountWorkspace(root,{getSession,saveProfile,signOut,onReady}){
  const shell=E('div','','tw-shell'), rail=E('div','','tw-rail'),nav=E('nav','','tw-nav'),view=E('div','','tw-view');
  nav.setAttribute('aria-label','Workspace');const brand=internal('home','Tumlio','tw-brand');
- const icons={home:'⌂',connections:'◉',mcp:'◇',ai:'✧',profile:'◎',cookies:'◌'};
- const navLinks={};for(const k of ['home','connections','mcp','ai','profile']){
+ const icons={home:'⌂',planner:'▤',connections:'◉',mcp:'◇',ai:'✧',profile:'◎',cookies:'◌'};
+ const navLinks={};for(const k of ['home','planner','connections','mcp','ai','profile']){
   const a=internal(k,'','tw-navlink');const icon=E('b',icons[k]);icon.setAttribute('aria-hidden','true');a.append(icon,E('span',pages[k]));nav.append(a);navLinks[k]=a;
  }
  rail.append(brand,nav,internal('cookies','Cookies & storage','tw-railnote'));
  const content=E('div','','tw-route'),host=E('div','','tw-content');view.append(content,host);shell.append(rail,view);root.replaceChildren(shell);
  let routeCount=0,started=false,owner=undefined;
- let reveal, more=false;
+ let reveal, more=false, planner, plannerOwner, selectedRepo='', onboardingStage=2;
+ const finishSetup=async uid=>{await saveProfile(uid,{choices:[],completed:true});onboardingStage=2;location.hash='home';};
+
+ function publicRepoCard(){
+  const card=E('div','','tw-choice'), label=E('label','Public repository','tw-field'),input=E('input'),button=E('button','Connect GitHub','tw-button'),status=serverNote();
+  input.placeholder='owner/repository';input.maxLength=152;input.value=selectedRepo;label.append(input);button.type='button';
+  card.append(E('h2','GitHub'),E('p','Connect a public repository for this session. This checks public GitHub data, not your account. Private access remains limited to the sandbox pilot.','tw-note'),label,button,status);
+  if(selectedRepo)status.textContent='Verified public repository: '+selectedRepo;
+  button.onclick=async()=>{
+   const raw=input.value.trim().replace(/^https:\/\/github\.com\//i,'').replace(/\/$/,'');
+   if(!/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_][a-z0-9._-]{0,99}$/i.test(raw)){status.textContent='Enter a valid public repository as owner/repository.';return;}
+   button.disabled=true;status.textContent='Checking the public repository…';
+   try{
+    const r=await fetch('https://api.github.com/repos/'+raw,{headers:{accept:'application/vnd.github+json'},credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(7000)});
+    if(!r.ok)throw Error(r.status===403||r.status===429?'GitHub’s public rate limit may have been reached. Try again later.':'GitHub could not verify this public repository.');
+    const repo=await r.json();if(!repo||repo.private!==false||typeof repo.full_name!=='string'||repo.full_name.toLowerCase()!==raw.toLowerCase())throw Error('GitHub did not confirm a public repository.');
+    selectedRepo=repo.full_name;status.textContent='Connected for this session: '+selectedRepo+'. No private access granted.';
+    card.querySelector('[data-repo]')?.remove();
+    const open=policyLink('https://github.com/'+selectedRepo,'Open public repository');open.dataset.repo='yes';card.append(open);
+   }catch(e){status.textContent=e instanceof TypeError?'Couldn’t reach GitHub. Try again.':e.message;}finally{button.disabled=false;}
+  };
+  return card;
+ }
  const setup=(p,u,step,failed)=>{
   rail.hidden=true;host.hidden=true;content.replaceChildren();
-  const box=section(!u?(failed?'Couldn’t check your sign-in':'Sign in to finish setup'):step===2?'Choose your connectors':'Make Tumlio yours',
-   !u?(failed?'Try again to resume your setup.':'Use the account you just created to continue.'):step===2?'Pick what you want to set up later. Nothing connects until you authorize it.':'Review your name and email, then read the policies before continuing.');
-  box.prepend(E('p',u?'ACCOUNT SETUP / '+step+' OF 2':'TUMLIO','tw-kicker'));
+  const box=section(!u?(failed?'Couldn’t check your sign-in':'Sign in to finish setup'):step===3?'Build your business plan':step===2?'Connect your tools':'Make Tumlio yours',
+   !u?(failed?'Try again to resume your setup.':'Use the account you just created to continue.'):step===3?'Tell us what you have and what you want to build.':step===2?'Connect what’s available now. You can continue without linking accounts.':'Review your name and email, then read the policies before continuing.');
+  box.prepend(E('p',u?'ACCOUNT SETUP / '+step+' OF 3':'TUMLIO','tw-kicker'));
   if(!u){box.append(internal('signin','Sign in','tw-button tw-primary'),internal('home','Continue as guest'));content.append(box);return;}
   if(step===1){
    box.append(profileForm(p,true,async next=>{await saveProfile(u.id,next);await show('setup');}));
-  }else{
-   const form=E('form','','tw-form');
-   for(const k of ['github','google','stripe']){
-    const [label,cb]=check(services[k][0],k);cb.checked=p.choices.includes(k);
-    const item=E('div','','tw-choice');item.append(label,E('small',services[k][1]));form.append(item);
+  }else if(step===2){
+   box.append(publicRepoCard());
+   for(const k of ['google','stripe']){
+    const item=E('article','','tw-choice'),b=E('button','Connect '+services[k][0],'tw-button');
+    b.disabled=true;b.type='button';
+    item.append(E('h2',services[k][0]),E('p',k==='google'?'Waiting for Google’s broader Workspace approval. Signing into Tumlio does not connect your files or Gmail.':'Stripe account authorization isn’t available yet. No live payment actions.'),b);
+    box.append(item);
    }
-   const extra=E('details','','tw-extra');extra.append(E('summary','More ways to connect'),E('p','After setup, open Connectors for Slack and browser tools, or Custom MCP for compatible public and remote tools.'));form.append(extra);
-   const finish=submit('Go to Home'),skip=E('button','Skip for now','tw-button'),status=serverNote();skip.type='button';form.append(finish,skip,status);
-   const complete=async choices=>{if(finish.disabled)return;finish.disabled=skip.disabled=true;status.textContent='Finishing setup…';try{await saveProfile(u.id,{choices,completed:true});location.hash='home';}
-    catch{status.textContent='Couldn’t finish setup. Please try again.';}finally{finish.disabled=skip.disabled=false;}};
-   form.onsubmit=e=>{e.preventDefault();void complete(['github','google','stripe'].filter(k=>form.elements.namedItem(k).checked));};
-   skip.onclick=()=>void complete([]);box.append(form);
+   const moreList=E('details','','tw-extra');moreList.append(E('summary','More connector options'),E('p','Slack, browser tools and Custom MCP are available from the workspace when applicable.'));box.append(moreList);
+   const next=E('button','Continue to business planner','tw-button tw-primary');next.type='button';next.onclick=()=>{onboardingStage=3;void show('setup');};box.append(next);
+  }else{
+   planner=section('Business planner','Continue your launch checklist or rank a different idea.');
+   const build=E('div','','tw-plan-stage');
+   mountPlanner(build,{onComplete:async()=>{await finishSetup(u.id);build.querySelectorAll('[data-setup-only]').forEach(n=>n.remove());planner.append(build);}});
+   box.append(build);
   }
   content.append(box);box.querySelector('h1')?.focus();
  };
  const cards=(keys,p)=>{
   const g=E('div','','tw-grid');
-  for(const k of keys){const [name,note]=services[k];const card=E('article','','tw-choice');card.append(E('h2',name),E('p',note,'tw-note'));if(p.choices.includes(k))card.append(E('small','Selected in setup'));card.append(internal(k,'View '+name));g.append(card);}return g;
+  for(const k of keys){const [name,note]=services[k];const card=E('article','','tw-choice');card.append(E('h2',name),E('p',note,'tw-note'));card.append(internal(k,'View '+name));g.append(card);}return g;
  };
  const show=async page=>{
   const turn=++routeCount;let session=null,failed=false;
   try{session=await getSession();}catch{failed=true;}
   if(turn!==routeCount||!shell.isConnected)return;
   const user=session?.user??null,uid=user?.id??null,p=profileOf(user);
+  if(plannerOwner!==uid){planner=null;selectedRepo='';onboardingStage=2;plannerOwner=uid;}
   if(page==='setup'||needsSetup(user,p)){
    if(page!=='setup'){location.hash='setup';return;}
    if(user&&p.accepted&&p.completed){location.hash='home';return;}
-   document.title='Account setup · Tumlio';setup(p,user,p.accepted?2:1,failed);return;
+   document.title='Account setup · Tumlio';setup(p,user,p.accepted?onboardingStage:1,failed);return;
   }
   if(owner!==undefined&&owner!==uid){host.replaceChildren();started=false;reveal=null;}
   owner=uid;rail.hidden=false;
@@ -107,7 +134,12 @@ export function mountWorkspace(root,{getSession,saveProfile,signOut,onReady}){
   for(const [k,a] of Object.entries(navLinks)){if(k===navKey)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}
   document.title=(pages[page]||pages.home)+' · Tumlio';content.replaceChildren();
   host.hidden=!['home','mcp','ai','github','google','slack','browser'].includes(page);
-  if(page==='connections'){
+  if(page==='planner'){
+   if(!planner){planner=section('Business planner','Rank ideas, choose a playbook or enter your own, then follow a launch checklist one step at a time.');mountPlanner(planner);}
+   content.append(planner);
+  }else if(page==='home'){
+   const s=section('Build your business','Pick an idea that fits your goals and budget. Then get an exact next step.');s.append(internal('planner','Open business planner','tw-button tw-primary'));content.append(s);
+  }else if(page==='connections'){
    const s=section('Connectors','Manage each app separately. Nothing gets access until you authorize it.');
    s.append(cards(['github','google','stripe'],p));const ex=E('details','','tw-extra');ex.append(E('summary','More connectors'),cards(['slack','browser'],p),internal('mcp','Open Custom MCP'));ex.open=more;ex.ontoggle=()=>{more=ex.open;};s.append(ex);content.append(s);
   }else if(page==='profile'){
