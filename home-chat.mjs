@@ -94,6 +94,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
  mountConnectors(connectionList,{pilot:mode==='pilot',hasSession,runBrowserCheck:(site,engine)=>call('browser-check',{method:'POST',body:{site,engine}}),runBrowserless:body=>call('browserless',{method:'POST',body})});
+ if(mode==='pilot')mountCustomConnectors(connectionList);
  if(mode==='pilot')void mountSlackPilot(connectionList,body=>call('slack',{method:'POST',body}));
  if(mode==='pilot')mountWorkspaceAI(connectionList,body=>call('workspace',{method:'POST',body}));
  if(mode==='pilot'){
@@ -162,4 +163,50 @@ export async function mountHomeChat(root,{getAccessToken}={}){
   }catch(e){if(area.isConnected)status.textContent=accepted?'Your message is saved, but I couldn’t load the result.':e.message;}
   finally{busy=false;select.disabled=false;input.disabled=false;describe();if(area.isConnected)input.focus();}
  };
+}
+export function publicRepoRef(value){
+ const t=String(value).trim(); const match=t.match(/^(?:https:\/\/github\.com\/)?([a-z0-9][a-z0-9-]{0,38})\/([a-z0-9_][a-z0-9._-]{0,99})\/?$/i);
+ if(!match)return null;return [match[1],match[2].replace(/\.git$/i,'')].join('/');
+}
+function customURL(value){
+ try{const u=new URL(String(value).trim());if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||u.port||u.href.length>300)return null;return u.href;}catch{return null;}
+}
+async function publicRepoPreview(ref){
+ const path=ref.split('/').map(encodeURIComponent).join('/');
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ try{
+ const res=await fetch('https://api.github.com/repos/'+path+'/commits?per_page=3',{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+ if(!res.ok){if(res.status===403||res.status===429)throw Error('GitHub rejected the request or the free rate limit was reached. Try later.');if(res.status===404||res.status===409)throw Error('This public repository is unavailable, private, or empty.');throw Error('GitHub could not load the repository.');}
+ if(!res.body)throw Error('GitHub returned an empty response.');
+ const reader=res.body.getReader(),decoder=new TextDecoder();let text='',bytes=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>96000)throw Error('GitHub response exceeded the preview size.');text+=decoder.decode(value,{stream:true});}text+=decoder.decode();}finally{await reader.cancel().catch(()=>{});}
+ const list=JSON.parse(text);if(!Array.isArray(list))throw Error('Unexpected public GitHub response.');
+ return list.slice(0,3).filter(c=>/^[a-f0-9]{40}$/i.test(c?.sha||'')&&typeof c?.commit?.message==='string').map(c=>({sha:c.sha,title:c.commit.message.split(/\r?\n/)[0].slice(0,240)}));
+ }finally{clearTimeout(timer);}
+}
+function mountCustomConnectors(root){
+ const d=make('details','','tc-plugin'),title=make('summary','Custom connectors · beta'); d.append(title);
+ d.append(make('p','Save app links or public GitHub repositories on this browser. You can also save a remote MCP setup profile. Saving a profile does not authorize or run its tools.'));
+ const type=make('select'),name=make('input'),value=make('input'),save=make('button','Add connector'),notice=make('p'),rows=make('div'); save.type='button'; notice.setAttribute('role','status');
+ const types={github:'Public GitHub repository',app:'App shortcut',mcp:'Remote MCP setup profile'};
+ for(const [id,label] of Object.entries(types)){const opt=make('option',label);opt.value=id;type.append(opt);}
+ name.maxLength=60;value.maxLength=300;
+ for(const [label,control] of [['Connector type',type],['Display name (optional)',name],['Repository or HTTPS URL',value]]){const wrap=make('label',label);wrap.append(control);d.append(wrap);}
+ const help=make('small');d.append(help,save,notice,rows);root.append(d);
+ const key='tumlio.custom-connectors.local.v1',check=(kind,v)=>kind==='github'?publicRepoRef(v):customURL(v);let items=[],available=true;
+ try{const parsed=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(parsed))items=parsed.slice(0,10).filter(x=>Object.hasOwn(types,x?.kind)&&typeof x.label==='string'&&x.label.length<=60&&check(x.kind,x.value)===x.value);}catch{available=false;}
+ const commit=next=>{try{localStorage.setItem(key,JSON.stringify(next));items=next;render();return true;}catch{notice.textContent='Saving is unavailable in this browser.';return false;}};
+ const describe=()=>{help.textContent=type.value==='github'?'Enter owner/repository. Preview reads three public commit titles from GitHub.':'Enter an HTTPS URL without query parameters, passwords, or tokens.';value.placeholder=type.value==='github'?'owner/repository':'https://example.com';};type.onchange=describe;describe();
+ function render(){rows.replaceChildren();if(!items.length)rows.append(make('small','No custom connectors saved in this browser.'));
+ items.forEach((item,i)=>{const box=make('section','','tc-plugin');box.append(make('strong',item.label),make('small',types[item.kind]+': '+item.value));const remove=make('button','Remove');remove.type='button';remove.setAttribute('aria-label','Remove '+item.label);remove.onclick=()=>{if(commit(items.filter((_,n)=>n!==i)))notice.textContent='Connector removed.';};
+ if(item.kind==='app')box.append(link(item.value,'Open app'));
+ if(item.kind==='mcp'){box.append(make('small','Setup only. No credentials stored, no network requests, no tools run.'));}
+ if(item.kind==='github'){const report=make('div');report.setAttribute('role','status');const go=make('button','Preview commits');go.type='button';go.onclick=async()=>{if(go.disabled)return;go.disabled=true;report.textContent='Loading public commits…';try{const result=await publicRepoPreview(item.value);report.replaceChildren();if(!result.length)report.textContent='No public commits to show.';for(const c of result){const entry=make('div');entry.append(link('https://github.com/'+item.value+'/commit/'+c.sha,c.title||c.sha.slice(0,7)));report.append(entry);}}catch(e){report.textContent=e.name==='AbortError'?'GitHub took too long. Try again.':e instanceof TypeError?'GitHub could not be reached. Try again.':e.message;}finally{go.disabled=false;}};box.append(go,report);}
+ box.append(remove);rows.append(box);});
+ }
+ save.onclick=()=>{const kind=type.value, v=check(kind,value.value);if(!v){notice.textContent=kind==='github'?'Enter a valid public GitHub owner/repository.':'Enter a plain HTTPS URL without credentials, query, or fragment.';return;}
+ if(items.length>=10||items.some(x=>x.kind===kind&&x.value.toLowerCase()===v.toLowerCase())){notice.textContent=items.length>=10?'This beta holds up to 10 connectors in this browser.':'That connector is already saved.';return;}
+ if(commit([...items,{kind,value:v,label:name.value.trim()||v.slice(0,60)}])){value.value='';name.value='';notice.textContent='Connector saved in this browser.';}};
+ if(!available)notice.textContent='The browser could not load the previous connector list.';
+ render();
 }
