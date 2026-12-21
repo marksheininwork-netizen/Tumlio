@@ -277,6 +277,18 @@ async function cappedBytes(response,max){
  finally{await reader.cancel().catch(()=>{});}
  const bytes=new Uint8Array(size);let cursor=0;for(const c of chunks){bytes.set(c,cursor);cursor+=c.length;}return bytes;
 }
+
+export async function publicFirecrawl(target,network=fetch){
+ if(!Object.values(BROWSER_TARGETS).includes(target))return {error:"Choose an approved public page.",code:400};
+ const r=await network("https://api.firecrawl.dev/v2/scrape",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({url:target,formats:["markdown"],onlyMainContent:true,timeout:10000}),redirect:"error",signal:AbortSignal.timeout(13000)});
+ if(r.status===429||r.status===402)return {error:"Firecrawl’s free allowance is unavailable. No paid fallback ran.",code:429};
+ if(!r.ok||!/^application\/json\b/i.test(r.headers.get("content-type")||""))return {error:"Firecrawl could not read this public page.",code:502};
+ const p=JSON.parse(new TextDecoder().decode(await cappedBytes(r,160000)));
+ const md=p.data?.metadata;
+ if(!p.success||md?.sourceURL!==target||(md.url&&md.url!==target)||typeof p.data.markdown!=="string"||!p.data.markdown.trim())return {error:"Firecrawl did not verify content from the selected public page.",code:502};
+ return {title:short(md.title,150)||"Public page",excerpt:p.data.markdown.trim().slice(0,1200),engine:"Firecrawl · free text extraction"};
+}
+
 async function nextBrowserRun(env,time,fast){
  const name=fast?"http_preview_quota":"browser_pilot_quota", day=Math.floor(time/86400000);
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS "+name+" (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
@@ -287,10 +299,18 @@ export async function browserCheck(request,env,network=fetch){
  if(request.headers.get("origin")!==HOME_SITE || !await authorized(request,env,network))return ok({error:"Browser checks are limited to the signed-in pilot."},403);
  const data=await body(request);
  if(!data||!Object.hasOwn(BROWSER_TARGETS,data.site))return ok({error:"Choose an approved public site."},400);
- const engine=data.engine??"kitesurf", fast=engine==="http", visual=engine==="visual";
- if(!["kitesurf","chromium","http","visual"].includes(engine))return ok({error:"Choose an available option."},400);
- if(!fast&&!env.WEB_BROWSER?.quickAction)return ok({error:"The cloud browser is not connected."},503);
+ const engine=data.engine??"kitesurf", fast=engine==="http", visual=engine==="visual", fire=engine==="firecrawl";
+ if(!["kitesurf","chromium","http","visual","firecrawl"].includes(engine))return ok({error:"Choose an available option."},400);
+ if(!fast&&!fire&&!env.WEB_BROWSER?.quickAction)return ok({error:"The cloud browser is not connected."},503);
  try{
+  if(fire){
+   const time=Date.now(), day=Math.floor(time/86400000);
+   await env.DB.prepare("CREATE TABLE IF NOT EXISTS firecrawl_pilot_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
+   const allowed=await env.DB.prepare("INSERT INTO firecrawl_pilot_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<5 AND last_run<=? RETURNING attempts").bind(day,time,time-20000).first();
+   if(!allowed)return ok({error:"Wait 20 seconds between checks. The Firecrawl pilot allows five tries per UTC day."},429);
+   const out=await publicFirecrawl(BROWSER_TARGETS[data.site],network);
+   return out.error?ok({error:out.error},out.code):ok(out);
+  }
   const allowed=await nextBrowserRun(env,Date.now(),fast);
   if(!allowed)return ok({error:fast?"Wait 3 seconds between checks. The private HTTP pilot allows 60 checks per UTC day.":"Wait 12 seconds between checks. The private browser pilot allows 30 checks per UTC day."},429);
   const target=BROWSER_TARGETS[data.site];
