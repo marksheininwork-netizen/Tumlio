@@ -4,7 +4,7 @@ import {bufferOAuthPilot} from "./buffer-oauth-pilot.mjs";
 import {figmaOAuthPilot} from "./figma-oauth-pilot.mjs";
 import {vercelOAuthPilot} from "./vercel-oauth-pilot.mjs";
 import {searchOtherReviewedMcp} from "./public-mcp-catalog.mjs";
-import {inspectRemoteMcp} from "./mcp-discovery.mjs";
+import {inspectRemoteMcp,isReviewedMcpEndpoint} from "./mcp-discovery.mjs";
 import {searchApprovedMcpDocs} from "./docs-mcp.mjs";
 import {verifyGitHubInstallation} from "./github-private-check.mjs";
 import {makeSlackPilot} from "./slack-pilot.mjs";
@@ -538,7 +538,7 @@ async function mcpDiscoveryEntry(request,env,network){
  if(!await authorized(request,env,network))return ok({error:"MCP discovery is limited to the approved account."},403);
  const data=await body(request);
  if(!data||Object.keys(data).length!==1||typeof data.endpoint!=="string"||data.endpoint.length>230)return ok({error:"Choose a saved MCP profile."},400);
- if(data.endpoint!=="https://mcp.ether.fi/mcp")return ok({status:"unreviewed"});
+ if(!isReviewedMcpEndpoint(data.endpoint))return ok({status:"unreviewed",accountConnected:false});
  try{
   const time=Date.now(),day=Math.floor(time/86400000);
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS mcp_discovery_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
