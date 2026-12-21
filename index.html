@@ -42,6 +42,7 @@ a,button,input{min-height:49px;margin-bottom:10px}
 }
 footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;font-size:14px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 14px;text-align:center}footer a{border:0;border-radius:8px;display:inline-flex;width:auto;min-height:44px;margin:0;padding:8px;color:#125a4e;text-decoration:underline;text-underline-offset:3px}footer p{margin:0;color:inherit;font-size:inherit}
 </style>
+<link rel="stylesheet" href="/home-chat.css">
 </head>
 <body>
 <main></main>
@@ -123,7 +124,16 @@ function render(){
  const home=page==='home'
  main.className=home?'home':''
  document.title=(home?'Home':page.startsWith('signup')?'Create account':page.startsWith('signin')?'Sign in':'Welcome')+' · Tumlio'
- if(home){main.innerHTML='<h1>Home</h1>';return}
+ if(home){
+  main.innerHTML='<div style="padding:24px">Opening Home…</div>';
+  import('/home-chat.mjs').then(({mountHomeChat})=>{
+   if(location.hash!=='#home')return;
+   return mountHomeChat(main,{getAccessToken:async()=>{
+    try{const api=await auth();const session=await api.getSession();return session.data?.session?.access_token||null;}catch{return null;}
+   }});
+  }).catch(()=>{if(location.hash==='#home')main.textContent='Home is temporarily unavailable.';});
+  return;
+ }
  main.replaceChildren(document.querySelector('template').content.cloneNode(true))
  const card=main.querySelector('section')
  if(!/^(signup|signin)(-email)?$/.test(page)){
