@@ -13,10 +13,10 @@ function validatePolicy(p){
  if(!p||!validActor(p.id)||!Array.isArray(p.scopes)||!p.scopes.length||p.scopes.some(x=>!validScope(x)))throw Error("Invalid reviewed OAuth policy.");
  const issuer=exactHttps(p.issuer), auth=exactHttps(p.authorize), token=exactHttps(p.token);
  const client=exactHttps(p.clientId), redirect=exactHttps(p.redirect), resource=exactHttps(p.resource);
- if(auth.origin!==issuer.origin||token.origin!==issuer.origin||redirect.origin!==client.origin)throw Error("Invalid reviewed OAuth policy.");
+ if(auth.origin!==issuer.origin||token.origin!==(p.tokenOrigin||issuer.origin)||redirect.origin!==client.origin)throw Error("Invalid reviewed OAuth policy.");
  return {issuer,auth,token,client,redirect,resource};
 }
-export function makeMcpOAuthHandoff({policy,store,network=fetch,now=Date.now}){
+export function makeMcpOAuthHandoff({policy,store,network=fetch,now=Date.now,disposeUnverified}){
  const urls=validatePolicy(policy);
  if(typeof store?.put!=="function"||typeof store?.claim!=="function")throw Error("Server state store is required.");
  const begin=async({actor,scope})=>{
@@ -43,7 +43,11 @@ export function makeMcpOAuthHandoff({policy,store,network=fetch,now=Date.now}){
   try{for(;;){const {done,value}=await rd.read();if(done)break;size+=value.byteLength;if(size>20000)throw Error("OAuth exchange could not be verified.");txt+=d.decode(value,{stream:true});}txt+=d.decode();}
   finally{await rd.cancel().catch(()=>{});}
   let j;try{j=JSON.parse(txt);}catch{throw Error("OAuth exchange could not be verified.");}
-  if(j.scope!==grant.scope||String(j.token_type).toLowerCase()!=="bearer"||typeof j.access_token!=="string"||!/^[!-~]{20,8192}$/.test(j.access_token)||!Number.isInteger(j.expires_in)||j.expires_in<1||j.expires_in>86400)throw Error("OAuth exchange could not be verified.");
+  const shaped=x=>typeof x==="string"&&/^[!-~]{20,8192}$/.test(x);
+  if((j.scope??(policy.implicitScope===true?grant.scope:null))!==grant.scope||String(j.token_type).toLowerCase()!=="bearer"||!shaped(j.access_token)||!Number.isInteger(j.expires_in)||j.expires_in<1||j.expires_in>86400||j.refresh_token){
+   if(typeof disposeUnverified==="function")for(const t of [j.refresh_token,j.access_token].filter(shaped)){try{await disposeUnverified(t);}catch{}}
+   throw Error("OAuth exchange could not be verified.");
+  }
   // Intentionally exclude refresh tokens here. The caller must pass the access token only to a sealed
   // server-side vault; expose neither this object nor provider tokens through browser responses.
   return {status:"consented",serverOnly:{accessToken:j.access_token,expiresAt:now()+j.expires_in*1000,scope:grant.scope}};
