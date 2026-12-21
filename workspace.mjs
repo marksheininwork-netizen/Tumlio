@@ -57,7 +57,7 @@ function profileForm(p,requiredPolicies,save){
 export function mountWorkspace(root,{getSession,saveProfile,signOut,onReady}){
  const shell=E('div','','tw-shell'), rail=E('div','','tw-rail'),nav=E('nav','','tw-nav'),view=E('div','','tw-view');
  nav.setAttribute('aria-label','Workspace');const brand=internal('home','Tumlio','tw-brand');
- const icons={home:'⌂',planner:'▤',connections:'◉',mcp:'◇',ai:'✧',profile:'◎',cookies:'◌'};
+ const icons={home:'▦',planner:'▤',connections:'◉',mcp:'◇',ai:'✧',profile:'◎',cookies:'◌'};
  const navLinks={};for(const k of ['home','planner','connections','mcp','ai','profile']){
   const a=internal(k,'','tw-navlink');const icon=E('b',icons[k]);icon.setAttribute('aria-hidden','true');a.append(icon,E('span',pages[k]));nav.append(a);navLinks[k]=a;
  }

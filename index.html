@@ -72,8 +72,9 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 </style>
 <link rel="stylesheet" href="/home-chat.css">
 <link rel="stylesheet" href="/workspace.css?v=business-01">
+<link rel="stylesheet" href="/tumlio-controls.css?v=1">
 </head>
-<body>
+<body class="tumlio-ui">
 <main></main>
 <footer><p>Tumlio by Wholewren</p><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Use</a><a href="mailto:tumlio-support@wholewren.com">Support</a></footer>
 <noscript><p>Tumlio is an early preview from Wholewren. Enable JavaScript to create an account, sign in, or continue as a guest.</p></noscript>
@@ -85,7 +86,7 @@ footer{width:min(90%,1080px);margin:0 auto;padding:12px 0 25px;color:#294a44;fon
 <section aria-live="polite"></section>
 </template>
 <script type="module">
-import {mountWorkspace,workspaceRoute} from "/workspace.mjs?v=business-01";
+import {mountWorkspace,workspaceRoute} from "/workspace.mjs?v=controls-01";
 // Set these to the public values from the Tumlio Supabase project.
 const projectUrl = 'https://trilsfdntuzufruodxjv.supabase.co', publishableKey = 'sb_publishable_TafcbSJEN6UiZ8VoB1QHNA_sztOpVvm'
 const main = document.querySelector('main')
@@ -97,7 +98,7 @@ const entryIcons={
  lock:'<rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
  guest:'<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
  email:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>',
- home:'<path d="m3 11 9-7 9 7M6 10v10h12V10m-8 10v-5h4v5"/>',
+ back:'<path d="M20 12H5m6-6-6 6 6 6"/>',
  layers:'<rect x="4" y="7" width="13" height="13" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10"/>',
  refresh:'<path d="M19.5 11a7.5 7.5 0 1 0-2 6.3m2-11.3v5.5h-5.5"/>',
  key:'<circle cx="8" cy="10" r="4"/><path d="m11 13 7 7m-3-3 2.3-2.3m-.3 4.3 2-2"/>'
@@ -203,7 +204,7 @@ function render(){
  card.innerHTML='<h2 tabindex="-1">'+title+'</h2><p>'+(email?'Get a sign-in code by email.':'Choose how to continue.')+'</p>'+
  (email?'<form><label>Email<input required type="email" name="email" autocomplete="email" maxlength="254"></label>' +'<button class="primary entry-action entry-primary">'+entryLabel('email','Send code')+'</button></form>':
  (useDirectGoogle?'<div class="google-entry" data-google-direct>Loading Google sign-in…</div>':'<button type="button" class="entry-action entry-secondary" data-google>Continue with Google</button>')+link(page+'-email',entryLabel('email','Continue with email'),'entry-action entry-secondary entry-provider'))+
- '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome',entryLabel(email?'layers':'home',email?(signup?'Other sign-up options':'Other sign-in options'):'Return to welcome'),'entry-return')
+ '<small role="status" aria-live="polite"></small>'+link(email?page.split('-')[0]:'welcome',entryLabel('back','Back'),'entry-return')
  const status=card.querySelector('small'), button=card.querySelector('button')
  if(callbackNotice){status.textContent=callbackNotice;callbackNotice=''}
  if(!email){
