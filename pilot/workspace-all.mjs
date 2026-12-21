@@ -4,7 +4,7 @@ import {targetId} from './workspace-tools.mjs';
 export const DRIVE_ALL="https://www.googleapis.com/auth/drive";
 export const GMAIL_READ="https://www.googleapis.com/auth/gmail.readonly";
 export const GMAIL_DRAFT="https://www.googleapis.com/auth/gmail.drafts.create";
-export const requestedScopes=(includeGmail=false)=>includeGmail?[DRIVE_ALL,GMAIL_READ,GMAIL_DRAFT]:[DRIVE_ALL];
+export {GOOGLE_WORKSPACE_SCOPES as requestedScopes} from './workspace-bundle.mjs';
 const DRIVE="https://drivemcp.googleapis.com/mcp/v1",DOCS="https://docsmcp.googleapis.com/mcp/v1",SLIDES="https://slidesmcp.googleapis.com/mcp/v1";
 const str=(v,max)=>typeof v==="string"?v.trim().slice(0,max):"";
 export function prepareWorkspaceAction(input){

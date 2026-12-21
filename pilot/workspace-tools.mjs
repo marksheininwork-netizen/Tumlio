@@ -4,6 +4,7 @@ const SPECS=Object.freeze({
  docs:{url:"https://docsmcp.googleapis.com/mcp/v1",name:"read_doc",label:"Google Docs"},
  slides:{url:"https://slidesmcp.googleapis.com/mcp/v1",name:"read_presentation",label:"Google Slides"},
  gmailRead:{url:"https://gmailmcp.googleapis.com/mcp/v1",name:"get_message",label:"Gmail"},
+ calendarRead:{url:"https://calendarmcp.googleapis.com/mcp/v1",name:"list_events",label:"Google Calendar"},
  gmailDraft:{url:"https://gmailmcp.googleapis.com/mcp/v1",name:"create_draft",label:"Gmail drafts"}
 });
 export const SCOPES=Object.freeze({docs:"https://www.googleapis.com/auth/drive.file",slides:"https://www.googleapis.com/auth/drive.file",gmailRead:"https://www.googleapis.com/auth/gmail.readonly",gmailDraft:"https://www.googleapis.com/auth/gmail.drafts.create"});
@@ -22,7 +23,11 @@ export function workspaceRequest(input){
  if(!input||!Object.hasOwn(SPECS,input.kind))throw Error("Choose an approved Google action.");
  const spec=SPECS[input.kind];
  let args;
- if(input.kind==="gmailDraft"){
+ if(input.kind==="calendarRead"){
+  const start=Date.parse(input.start),end=Date.parse(input.end);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start||end-start>32*86400000)throw Error("Choose a calendar window up to 32 days.");
+  args={calendarId:"primary",startTime:new Date(start).toISOString(),endTime:new Date(end).toISOString(),pageSize:20};
+ }else if(input.kind==="gmailDraft"){
   const to=txt(input.to,254),subject=txt(input.subject,180),body=txt(input.body,3200);
   if(!/^[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(to)||!subject||/[\r\n]/.test(subject)||!body)throw Error("Review one recipient, a subject, and a draft before saving.");
   args={to:[to],subject,body,includeSignature:false};
