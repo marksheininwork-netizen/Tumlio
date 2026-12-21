@@ -1,4 +1,5 @@
 // Private, single-operator Tumlio pilot.
+import {makeSlackPilot} from "./slack-pilot.mjs";
 import {REPOS,summarizePublicRepo} from "./github-read.mjs";
 import {workspacePayload,describeApproval,extractWorkspaceText} from "./workspace-tools.mjs";
 const MODEL = "@cf/openai/gpt-oss-20b";
@@ -451,6 +452,25 @@ async function githubEntry(request,env,network){
  }catch{return ok({error:"GitHub or the hosted model did not complete the review. No repository was modified."},502);}
 }
 
+async function slackEntry(request,env,network){
+ if(request.method!=="POST")return ok({error:"Use POST."},405);
+ if(env.SLACK_PILOT_ENABLED!=="yes"||!await authorized(request,env,network))return ok({error:"Slack is not enabled for this account."},403);
+ const input=await body(request);
+ if(!input)return ok({error:"Use a valid Slack request."},400);
+ const pilot=makeSlackPilot(env,{network}),uid=env.HOME_OPERATOR_ID;
+ try{
+  if(input.operation==="status")return ok(await pilot.status(uid));
+  if(input.operation==="connect")return ok(await pilot.begin(uid));
+  if(input.operation==="finish")return ok(await pilot.finish(uid,input));
+  if(input.operation==="test")return ok(await pilot.read(uid));
+  if(input.operation==="forget")return ok(await pilot.forgetLocally(uid));
+  return ok({error:"Unknown Slack operation."},400);
+ }catch(e){
+  const allowed=["Reconnect Slack to continue.","Slack pilot is unavailable for this account.","Another Slack connection operation is in progress.","Slack connection request expired or already used.","Slack did not verify the configured public test channel and bot membership.","The Slack pilot allows one history read per minute.","Slack rate-limited the request. Try again later."];
+  return ok({error:allowed.includes(e?.message)?e.message:"Slack did not confirm this pilot operation."},409);
+ }
+}
+
 async function homeEntry(request,env,ctx,network=fetch){
  const url=new URL(request.url);
  if(!url.pathname.startsWith("/api/home-chat/")) return legacyPilot.fetch(request,env,ctx);
@@ -462,7 +482,7 @@ async function homeEntry(request,env,ctx,network=fetch){
   if(target===AUTH_ORIGIN+"/auth/v1/user")return network(target,options);
   throw new Error("Unapproved host");
  };
- const r=url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
+ const r=url.pathname==="/api/home-chat/slack" ? await slackEntry(request,env,network) : url.pathname==="/api/home-chat/github" ? await githubEntry(request,env,network) : url.pathname==="/api/home-chat/workspace" ? await workspaceEntry(request,env,network) : url.pathname==="/api/home-chat/browserless" ? await browserlessUser(request,env,network) : url.pathname==="/api/home-chat/browser-check" ? await browserCheck(request,env,network) : url.pathname==="/api/home-chat/personal" ? await personalChat(request,env,network) : await homeApi(scoped,{...env,HOME_MODE:env.LIVE_AI==="yes"?"pilot":"off",HOME_ALLOWED_ORIGIN:HOME_SITE},relayNetwork);
  const headers=new Headers(r.headers);for(const [k,v] of Object.entries(PROXY_POLICY))headers.set(k,v);
  return new Response(r.body,{status:r.status,headers});
 }

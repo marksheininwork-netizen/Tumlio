@@ -1,3 +1,4 @@
+import { mountSlackPilot } from './slack-pilot-ui.mjs';
 import { planned } from './connector-catalog.mjs';
 import { PROVIDERS } from './provider-catalog.mjs';
 import { mountWorkspaceAI } from './google-workspace.mjs';
@@ -93,6 +94,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
  mountConnectors(connectionList,{pilot:mode==='pilot',hasSession,runBrowserCheck:(site,engine)=>call('browser-check',{method:'POST',body:{site,engine}}),runBrowserless:body=>call('browserless',{method:'POST',body})});
+ if(mode==='pilot')void mountSlackPilot(connectionList,body=>call('slack',{method:'POST',body}));
  if(mode==='pilot')mountWorkspaceAI(connectionList,body=>call('workspace',{method:'POST',body}));
  if(mode==='pilot'){
   const localKey='tumlio.private-pilot.thread';
