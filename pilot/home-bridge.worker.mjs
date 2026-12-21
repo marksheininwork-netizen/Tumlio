@@ -503,7 +503,7 @@ async function githubSandboxEntry(request,env,network){
  if(request.method!=="POST")return ok({error:"Use POST."},405);
  if(!await authorized(request,env,network))return ok({error:"Private GitHub pilot is limited to the approved account."},403);
  const data=await body(request);
- if(!data||!["status","verify","preview"].includes(data.operation))return ok({error:"Choose a sandbox operation."},400);
+ if(!data||!["status","verify","preview","mcp-test"].includes(data.operation))return ok({error:"Choose a sandbox operation."},400);
  const ready=env.GITHUB_SANDBOX_VERIFIED_SETUP==="yes"&&Boolean(env.GITHUB_PILOT_CLIENT_ID)&&Boolean(env.GITHUB_PILOT_PKCS8);
  if(data.operation==="status")return ok({ready,access:"Selected sandbox only; metadata test; no files or writes."});
  if(!ready)return ok({error:"The GitHub sandbox key has not been configured."},409);
@@ -513,7 +513,7 @@ async function githubSandboxEntry(request,env,network){
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS github_sandbox_quota (day INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, last_run INTEGER NOT NULL)").run();
   const allowed=await env.DB.prepare("INSERT INTO github_sandbox_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<5 AND last_run<=? RETURNING attempts").bind(day,time,time-20000).first();
   if(!allowed)return ok({error:"The sandbox verifier allows five tests a day, at least 20 seconds apart."},429);
-  return ok(await verifyGitHubInstallation({env,approvedOperatorId:env.HOME_OPERATOR_ID,sessionUserId:env.HOME_OPERATOR_ID,network,now:time,...(data.operation==="preview"?{fileId:data.file}:{})}));
+  return ok(await verifyGitHubInstallation({env,approvedOperatorId:env.HOME_OPERATOR_ID,sessionUserId:env.HOME_OPERATOR_ID,network,now:time,...(data.operation==="preview"?{fileId:data.file}:data.operation==="mcp-test"?{mcp:true}:{})}));
  }catch{return ok({error:"GitHub could not confirm the requested sandbox result and token cleanup. No file was shared with AI."},502);}
 }
 
