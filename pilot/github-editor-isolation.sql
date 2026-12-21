@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS github_editor_state (owner TEXT PRIMARY KEY, state_hash TEXT NOT NULL, wrapped TEXT NOT NULL, expires_at INTEGER NOT NULL, claimed INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS github_editor_grant (owner TEXT PRIMARY KEY, gh_id INTEGER NOT NULL, login TEXT NOT NULL, wrapped TEXT NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS github_editor_quota (owner TEXT PRIMARY KEY, day INTEGER NOT NULL, attempts INTEGER NOT NULL);
