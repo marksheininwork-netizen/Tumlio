@@ -119,10 +119,10 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  }
 
  if(mode==='pilot'){
-  const vp=make('section','','tc-plugin'),state=make('p'),start=make('button','Sign in to Figma for one read-only test');
+  const vp=make('section','','tc-plugin'),state=make('p','Figma has not approved Tumlio as a custom MCP client. Sign-in is unavailable.'),start=make('button','Figma sign-in unavailable');start.disabled=true;
   state.setAttribute('role','status');start.type='button';
   vp.append(make('strong','Figma MCP · one-time account test'),make('small','Figma handles sign-in. This one-time test checks account identity only and revokes the temporary token. It reads no design files, makes no edits, and shares nothing with AI. Review Figma’s permissions before allowing.'),start,state);connectionList.append(vp);
-  const showError=e=>{state.textContent=e.message;start.disabled=false;};
+  const showError=e=>{state.textContent=e.message;start.disabled=e.message.includes('has not approved Tumlio');};
   start.onclick=async()=>{if(start.disabled)return;start.disabled=true;state.textContent='Preparing Figma sign-in…';try{const r=await call('figma-mcp',{method:'POST',body:{operation:'begin',acceptOneTimeRead:true}});const u=new URL(r.authorizationUrl);if(u.origin!=='https://www.figma.com'||u.pathname!=='/oauth/mcp')throw Error('Unexpected Figma sign-in URL.');location.assign(u.href);}catch(e){showError(e);}};
   try{const saved=sessionStorage.getItem('tumlio.figma.mcp.callback.v1');if(saved){sessionStorage.removeItem('tumlio.figma.mcp.callback.v1');const value=JSON.parse(saved);if(value&&typeof value.state==='string'){connection.open=true;start.disabled=true;state.textContent='Verifying with Figma…';void call('figma-mcp',{method:'POST',body:{operation:'finish',state:value.state,code:value.code,issuer:value.issuer,error:value.error}}).then(r=>{start.disabled=false;state.textContent=r.status==='verified'?'Verified: Figma sign-in and the identity check passed. Temporary token revoked.':r.status==='cancelled'?'Figma sign-in was cancelled.':r.signInVerified?('Sign-in passed; identity check '+(r.liveReadVerified?'passed':'was not confirmed')+'; temporary token revocation '+(r.temporaryTokenRevoked?'confirmed.':'not confirmed.')):'Figma did not confirm the one-time test.';}).catch(showError);}}}catch{}
  }
