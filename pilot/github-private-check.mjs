@@ -2,6 +2,7 @@
 const API="https://api.github.com";
 const SANDBOX="marksheininwork-netizen/Tumlio-Pilot-Sandbox";
 const INSTALLATION="195426636";
+const PREVIEW_FILES=Object.freeze({readme:"README.md",demo:"demo-site.txt"});
 const encoder=new TextEncoder();
 const b64url=(b)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 const jsonPart=(x)=>b64url(encoder.encode(JSON.stringify(x)));
@@ -17,8 +18,10 @@ async function signAppJWT(env,now){
 async function request(network,path,method,token,body){
  return network(API+path,{method,headers:{Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28","User-Agent":"Tumlio GitHub Sandbox Pilot",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:"manual",signal:AbortSignal.timeout(6500)});
 }
-export async function verifyGitHubInstallation({env,approvedOperatorId,sessionUserId,network=fetch,now=Date.now()}){
+export async function verifyGitHubInstallation({env,approvedOperatorId,sessionUserId,network=fetch,now=Date.now(),fileId}){
  if(env.GITHUB_SANDBOX_VERIFIED_SETUP!=="yes"||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(approvedOperatorId||"")||sessionUserId!==approvedOperatorId)throw Error("Private GitHub pilot is not enabled for this account.");
+ const path=fileId===undefined?null:Object.hasOwn(PREVIEW_FILES,fileId)?PREVIEW_FILES[fileId]:false;
+ if(path===false)throw Error("Choose a listed sandbox file.");
  let token=null, result=null, revoked=false;
  try{
   const jwt=await signAppJWT(env,now);
@@ -34,7 +37,20 @@ export async function verifyGitHubInstallation({env,approvedOperatorId,sessionUs
   if(repos.status!==200)throw Error();
   const b=await repos.json();
   if(b.total_count!==1||b.repositories?.length!==1||b.repositories[0].full_name?.toLowerCase()!==SANDBOX.toLowerCase()||b.repositories[0].private!==true)throw Error();
-  result={repo:SANDBOX,permissions:{contents:"read",metadata:"read"},verified:true};
+  let file=null;
+  if(path){
+   const f=await request(network,"/repos/"+SANDBOX+"/contents/"+encodeURIComponent(path),"GET",token);
+   if(f.status!==200||Number(f.headers.get("content-length"))>8192)throw Error();
+   const raw=await f.text();if(raw.length>8192)throw Error();
+   const j=JSON.parse(raw);
+   if(j.type!=="file"||j.path!==path||j.encoding!=="base64"||!Number.isInteger(j.size)||j.size<1||j.size>1800||typeof j.content!=="string"||j.content.length>2600||!/^[a-f0-9]{40}$/i.test(j.sha||""))throw Error();
+   const bytes=Uint8Array.from(atob(j.content.replace(/\s/g,"")),ch=>ch.charCodeAt(0));
+   if(bytes.length!==j.size)throw Error();
+   const preview=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+   if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(preview))throw Error();
+   file={path,preview};
+  }
+  result={repo:SANDBOX,permissions:{contents:"read",metadata:"read"},verified:true,...(file?{file}:{})};
  }catch{}finally{
   if(token){try{revoked=(await request(network,"/installation/token","DELETE",token)).status===204;}catch{}}
  }
