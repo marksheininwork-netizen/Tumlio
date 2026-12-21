@@ -45,7 +45,9 @@ export async function githubUserEntry(request,env,{authenticate,network=fetch,no
   if(typeof authenticate!=="function")return reply({error:"Not authorized."},403);
   const owner=await authenticate(request,env);
   if(typeof owner!=="string"||!uidRe.test(owner))return reply({error:"Not authorized."},403);
-  if(env.GITHUB_CONNECT_ENABLED!=="yes"||env.GITHUB_CONNECT_READ_ONLY_CONFIRMED!=="yes"||!/^([A-Za-z0-9_]{6,80})$/.test(env.GITHUB_CONNECT_CLIENT_ID||"")||!env.GITHUB_CONNECT_CLIENT_SECRET||!env.GITHUB_CONNECT_VAULT_KEY)return reply({error:"GitHub connection is not configured."},503);
+  if(env.GITHUB_CONNECT_ENABLED!=="yes"||env.GITHUB_CONNECT_READ_ONLY_CONFIRMED!=="yes"||!/^([A-Za-z0-9_.-]{6,80})$/.test(env.GITHUB_CONNECT_CLIENT_ID||"")||!env.GITHUB_CONNECT_CLIENT_SECRET||!env.GITHUB_CONNECT_VAULT_KEY)return reply({error:"GitHub connection is not configured."},503);
+  const slug=env.GITHUB_CONNECT_APP_SLUG||"";
+  const installUrl=/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)&&slug.length<=80?"https://github.com/apps/"+slug+"/installations/new":null;
   const db=env.DB,key=await vaultKey(env),t=now();
   const ct=request.headers.get("content-type")||"";
   if(!ct.startsWith("application/json"))return reply({error:"Use JSON."},400);
@@ -87,8 +89,8 @@ export async function githubUserEntry(request,env,{authenticate,network=fetch,no
   }
   if(!["status","installations","repositories"].includes(op))return reply({error:"Invalid GitHub operation."},400);
   const row=await db.prepare("SELECT login,wrapped,expires_at FROM github_connect_grant WHERE owner=? AND expires_at>?").bind(owner,t).first();
-  if(!row)return reply(op==="status"?{connected:false}:{error:"Connect GitHub first."},op==="status"?200:409);
-  if(op==="status")return reply({connected:true,login:row.login,expiresAt:row.expires_at});
+  if(!row)return reply(op==="status"?{connected:false,installUrl}:{error:"Connect GitHub first."},op==="status"?200:409);
+  if(op==="status")return reply({connected:true,login:row.login,expiresAt:row.expires_at,installUrl});
   const {token}=await openSeal(key,owner,"user-token",row.wrapped);
   if(!safeToken(token))throw fail("Connect GitHub again.",409);
   if(op==="repositories"&&!numeric(input.installationId))return reply({error:"Select a GitHub installation."},400);
