@@ -545,7 +545,7 @@ async function mcpDiscoveryEntry(request,env,network){
   const allowed=await env.DB.prepare("INSERT INTO mcp_discovery_quota (day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<10 AND last_run<=? RETURNING attempts").bind(day,time,time-5000).first();
   if(!allowed)return ok({error:"Discovery allows ten checks per day, five seconds apart."},429);
   return ok(await inspectRemoteMcp(data.endpoint,network));
- }catch{return ok({error:"The provider’s public OAuth challenge could not be verified. No sign-in or account access was attempted."},502);}
+ }catch(e){const code=typeof e?.diagnostic==="string"&&/^[a-z-]{1,22}(?:\d{3})?$/.test(e.diagnostic)?e.diagnostic:"metadata-format";return ok({error:"The provider’s public OAuth settings could not be verified ("+code+"). No account access was attempted."},502);}
 }
 
 async function vercelMcpEntry(request,env,network){
