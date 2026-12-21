@@ -17,10 +17,12 @@ export async function bufferOAuthPilot(env,network=fetch,createClient=false){
  let row=await env.DB.prepare("SELECT client FROM buffer_mcp_registration WHERE id=1").first(), id=row?.client;
  if(!id&&createClient){
   const r=await network(origin+"/reg",{method:"POST",headers:{accept:"application/json","content-type":"application/json","user-agent":"Tumlio Public Buffer MCP Client"},body:JSON.stringify({client_name:"Tumlio",client_uri:host+"/",redirect_uris:[redirect],grant_types:["authorization_code"],response_types:["code"],token_endpoint_auth_method:"none",scope:"account:read"}),redirect:"manual",signal:AbortSignal.timeout(7000)});
-  if((r.status!==201&&r.status!==200)||!/^application\/json\b/i.test(r.headers.get("content-type")||"")||!r.body)throw Object.assign(Error("Buffer client registration unavailable."),{diagnostic:"registration-http-"+r.status});
+  if(!/^application\/json\b/i.test(r.headers.get("content-type")||"")||!r.body)throw Object.assign(Error("Buffer client registration unavailable."),{diagnostic:"registration-http-"+r.status});
   const rd=r.body.getReader(), d=new TextDecoder();let size=0,txt="";
   try{for(;;){const {done,value}=await rd.read();if(done)break;size+=value.byteLength;if(size>20000)throw Error("Registration response too large.");txt+=d.decode(value,{stream:true});}txt+=d.decode();}finally{await rd.cancel().catch(()=>{});}
-  const x=JSON.parse(txt);id=x.client_id;
+  const x=JSON.parse(txt);
+  if(r.status!==201&&r.status!==200){const failure=String(x.error_description||x.error||"").replace(/[^a-zA-Z0-9 .:_-]/g," ").slice(0,155);throw Object.assign(Error("Buffer client registration unavailable."),{diagnostic:"registration-http-"+r.status,publicDetail:failure});}
+  id=x.client_id;
   if(!/^[A-Za-z0-9._-]{8,240}$/.test(id||"")||(x.token_endpoint_auth_method&&x.token_endpoint_auth_method!=="none")||x.client_secret||(x.redirect_uris&&(!Array.isArray(x.redirect_uris)||x.redirect_uris.length!==1||x.redirect_uris[0]!==redirect)))throw Object.assign(Error("Buffer OAuth registration did not match the reviewed client policy."),{diagnostic:"registration-metadata"});
   await env.DB.prepare("INSERT INTO buffer_mcp_registration (id,client) VALUES(1,?) ON CONFLICT(id) DO NOTHING").bind(id).run();
   id=(await env.DB.prepare("SELECT client FROM buffer_mcp_registration WHERE id=1").first())?.client;
