@@ -274,6 +274,8 @@ export async function browserCheck(request,env,network=fetch){
  if(request.headers.get("origin")!==HOME_SITE || !await authorized(request,env,network))return ok({error:"Browser checks are limited to the signed-in pilot."},403);
  const data=await body(request);
  if(!data||!Object.hasOwn(BROWSER_TARGETS,data.site))return ok({error:"Choose an approved public site."},400);
+ const engine=data.engine??"kitesurf";
+ if(!["kitesurf","chromium"].includes(engine))return ok({error:"Choose an available cloud browser."},400);
  if(!env.WEB_BROWSER?.quickAction)return ok({error:"The cloud browser is not connected."},503);
  const time=Date.now(),day=Math.floor(time/86400000);
  try{
@@ -281,12 +283,12 @@ export async function browserCheck(request,env,network=fetch){
   const allowed=await env.DB.prepare("INSERT INTO browser_pilot_quota(day,attempts,last_run) VALUES(?,1,?) ON CONFLICT(day) DO UPDATE SET attempts=attempts+1,last_run=excluded.last_run WHERE attempts<30 AND last_run<=? RETURNING attempts").bind(day,time,time-12000).first();
   if(!allowed)return ok({error:"Wait 12 seconds between checks. The private pilot allows 30 checks per UTC day."},429);
   const target=BROWSER_TARGETS[data.site];
-  const r=await env.WEB_BROWSER.quickAction("content",{url:target,browser:"kitesurf",gotoOptions:{timeout:12000},allowRequestPattern:[data.site==="wholewren"?"^https://wholewren\\.com/":"^https://tumlio\\.wholewren\\.com/"]});
+  const r=await env.WEB_BROWSER.quickAction("content",{url:target,...(engine==="kitesurf"?{browser:"kitesurf"}:{}),gotoOptions:{timeout:12000},allowRequestPattern:[data.site==="wholewren"?"^https://wholewren\\.com/":"^https://tumlio\\.wholewren\\.com/"]});
   if(!r.ok)return ok({error:"The cloud browser could not load that page right now."},r.status===429?429:502);
   const t=await r.text();let contents=t,statusCode=r.status;try{const envelope=JSON.parse(t);if(envelope.success===false)throw Error('render');if(typeof envelope.result==="string")contents=envelope.result;statusCode=Number(envelope.meta?.status??statusCode);}catch(e){if(e.message==="render")return ok({error:"The cloud browser could not load that page."},502);}
   const title=short(contents.match(/<title[^>]*>([^<]{1,250})<\/title>/i)?.[1],150);
   if(!title||statusCode<200||statusCode>=400)return ok({error:"The browser did not find the expected public page."},502);
-  return ok({title,status:statusCode,engine:"Cloudflare Kitesurf"});
+  return ok({title,status:statusCode,engine:engine==="kitesurf"?"Cloudflare Kitesurf":"Cloudflare Chromium"});
  }catch{return ok({error:"The cloud browser check timed out or is unavailable."},503);}
 }
 

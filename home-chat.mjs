@@ -92,7 +92,7 @@ export async function mountHomeChat(root,{getAccessToken}={}){
  window.addEventListener('pagehide',()=>{runtimeKeys.clear();keyField.value='';consent.checked=false;describe();},{once:true});
  try{mode=(await call('config')).mode;}catch{}
  if(!area.isConnected)return;
- mountConnectors(connectionList,{pilot:mode==='pilot',hasSession,runBrowserCheck:site=>call('browser-check',{method:'POST',body:{site}}),runBrowserless:body=>call('browserless',{method:'POST',body})});
+ mountConnectors(connectionList,{pilot:mode==='pilot',hasSession,runBrowserCheck:(site,engine)=>call('browser-check',{method:'POST',body:{site,engine}}),runBrowserless:body=>call('browserless',{method:'POST',body})});
  if(mode==='pilot')mountWorkspaceAI(connectionList,body=>call('workspace',{method:'POST',body}));
  if(mode==='pilot'){
   const localKey='tumlio.private-pilot.thread';

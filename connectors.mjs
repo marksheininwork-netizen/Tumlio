@@ -74,16 +74,17 @@ export function mountConnectors(root,{pilot=false,hasSession=false,runBrowserChe
  navigator.geolocation.getCurrentPosition(({coords})=>{where.textContent='Approximate coordinates: '+coords.latitude.toFixed(1)+', '+coords.longitude.toFixed(1)+'.';reset.hidden=false;detect.disabled=false;},()=>{where.textContent='Location is unavailable or permission wasn’t granted.';detect.disabled=false;},{enableHighAccuracy:false,maximumAge:0,timeout:10000});
  };
  reset.onclick=()=>{where.textContent='Location cleared.';reset.hidden=true;};
- const browser=el('section');browser.className='tc-plugin';browser.append(el('strong','Cloud browser · public-site check'),el('small','Uses Kitesurf to load a supported public page in the cloud. No Google login, browser cookies, form submissions, or open-ended control. Limited private pilot.'));
+ let engine="kitesurf";
+ const browser=el('section');browser.className='tc-plugin';browser.append(el('strong','Cloud browser · public-site check'),el('small','Uses Kitesurf to load a supported public page in the cloud. No Google login, browser cookies, form submissions, or open-ended control. Both cloud engines share 30 pilot checks per day; the provider can also limit usage.'));
  if(pilot&&typeof runBrowserCheck==='function'){
   const pick=el('select');pick.setAttribute('aria-label','Site to check');for(const [id,labelText] of [['wholewren','Wholewren home'],['tumlio','Tumlio welcome']]){const o=el('option',labelText);o.value=id;pick.append(o);}
   const check=button('Run browser check'),feedback=status();browser.append(pick,check,feedback);
   check.onclick=async()=>{check.disabled=true;pick.disabled=true;feedback.textContent='Cloud browser is loading the public page…';
-    try{const r=await runBrowserCheck(pick.value);feedback.textContent=(r.title||'Public page')+' · HTTP '+r.status+' · '+r.engine+'.';}
+    try{const r=await runBrowserCheck(pick.value,engine);feedback.textContent=(r.title||'Public page')+' · HTTP '+r.status+' · '+r.engine+'.';}
     catch(e){feedback.textContent=e.message;}finally{check.disabled=false;pick.disabled=false;}
   };
  }
- const own=el('section');own.className='tc-plugin';own.append(el('strong','My Browserless · personal allowance'),el('small','Use your own Browserless Free account. Tumlio checks the plan before starting a browser. This pilot opens only listed public pages. It does not share cookies, sign in, submit forms, store a key, or switch to another provider.' ));
+ const own=el('section');own.className='tc-plugin';own.append(el('strong','My Browserless · personal allowance'),el('small','Use your own Browserless Free account. Tumlio checks the plan before starting a browser. Browserless Free resets monthly: 1,000 units, up to about 8 hours of browser runtime if spent only on browser time. Short sessions are rounded up. This pilot opens only listed public pages. It does not share cookies, sign in, submit forms, store a key, or switch to another provider.' ));
  const help=el('div');help.className='tc-plugin-links';help.append(anchor('Create a free account','https://www.browserless.io/signup/email?plan=free'),anchor('Get your API key','https://www.browserless.io/account/'),anchor('Provider terms','https://www.browserless.io/terms-of-service'));own.append(help);
  if(hasSession&&typeof runBrowserless==='function'){
   const keyLabel=el('label','Browserless API key'),field=el('input');field.type='password';field.autocomplete='off';field.spellcheck=false;field.maxLength=512;keyLabel.append(field);
@@ -106,5 +107,19 @@ export function mountConnectors(root,{pilot=false,hasSession=false,runBrowserChe
   window.addEventListener('pagehide',()=>{key='';field.value='';approved.checked=false;refresh();},{once:true});
   own.append(keyLabel,witness,verify,forget,picker,run,out);refresh();
  }else own.append(el('small','Sign in to Tumlio first to connect your account.'));
- root.append(browser,own,docs,alerts,location);
+ const chooser=el('section');chooser.className='tc-plugin';chooser.append(el('strong','Browser picker'));
+ const label=el('label','Browser provider'), provider=el('select');label.append(provider);
+ for(const [value,title] of [['kitesurf','Tumlio Cloud · Kitesurf'],['chromium','Tumlio Cloud · Chromium'],['browserless','My Browserless Free'],['local','Open in my browser · manual'],['browserbase','Browserbase · setup only']]){
+  const o=el('option',title);o.value=value;provider.append(o);
+ }
+ const manual=el('div');manual.append(el('small','Open a page yourself. This uses no cloud browser minutes; Tumlio’s AI cannot control the tab.'),anchor('Open Wholewren','https://wholewren.com/'),anchor('Open Tumlio','https://tumlio.wholewren.com/'));
+ const alternative=el('div');alternative.append(el('small','Browserbase offers a free plan with one browser hour listed. It is not connected to Tumlio, and selecting it does not run anything.'),anchor('Browserbase Free plan','https://www.browserbase.com/pricing'));
+ const panels=[browser,own,manual,alternative];
+ const update=()=>{const choice=provider.value;const cloud=choice==='kitesurf'||choice==='chromium';if(cloud)engine=choice;
+  for(const el of panels)el.style.display='none';
+  const selected=cloud?browser:choice==='browserless'?own:choice==='local'?manual:alternative;selected.style.display='';
+ };
+ chooser.append(label,...panels);provider.onchange=update;update();
+ if(!pilot)browser.append(el('small','Cloud browser runs are limited to the signed-in pilot.'));
+ root.append(chooser,docs,alerts,location);
 }
