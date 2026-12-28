@@ -2,6 +2,7 @@ import {mountGithubAccount} from './github-account-selfserve-01.mjs';
 
 import {mountHomeChat} from './home-chat-unified-01.mjs';
 import {mountPlanner} from './business-saved-01.mjs';
+import {mountAIOps} from './aiops-ui.mjs';
 export const POLICY='2026-12-21';
 export const PROFILE_ROLLOUT='2026-12-21T19:25:00Z';
 export const needsSetup=(user,p=profileOf(user))=>Boolean(user&&(!p.accepted||!p.completed)&&(p.accepted||Date.parse(user.created_at)>=Date.parse(PROFILE_ROLLOUT)));
@@ -12,7 +13,7 @@ export const services={
  slack:['Slack','Selected channels only. No sending.'],
  browser:['Browser tools','Public-page checks and bring-your-own browser options.'],
 };
-export const pages={home:'Home',planner:'My business',connections:'Connectors',mcp:'Custom MCP',ai:'AI models',profile:'Profile',help:'Help',cookies:'Cookies',...Object.fromEntries(Object.entries(services).map(([k,v])=>[k,v[0]]))};
+export const pages={home:'Home',planner:'My business',aiops:'AI workflows',connections:'Connectors',mcp:'Custom MCP',ai:'AI models',profile:'Profile',help:'Help',cookies:'Cookies',...Object.fromEntries(Object.entries(services).map(([k,v])=>[k,v[0]]))};
 export const workspaceRoute=p=>Object.hasOwn(pages,p)||p==='setup';
 export function profileOf(user){
  const m=user?.user_metadata||{},p=m.tumlio_profile||{};
@@ -59,6 +60,7 @@ function profileForm(p,requiredPolicies,save){
 const iconPaths={
  brand:'<rect x="3" y="14" width="5" height="7" rx="1.4"/><rect x="9.5" y="9.5" width="5" height="11.5" rx="1.4"/><rect x="16" y="4" width="5" height="17" rx="1.4"/>',
  home:'<path d="M3 10.5 12 3l9 7.5M5.5 9v11.5h13V9M9 20.5V15a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5.5"/>',
+ aiops:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m7.5 12 2.5 2.5 5.8-6M13 16h3"/>',
  planner:'<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.3 12 1.4 1.5 2.5-2.9m1.3 2.3h2.7m-7.5 4h7.5"/>',
  connections:'<path d="m10 14 4-4m-5 5-1 1a3.5 3.5 0 0 1-5-5l3.5-3.5a3.5 3.5 0 0 1 5 0m3.5 1.5 1-1a3.5 3.5 0 0 1 5 5l-3.5 3.5a3.5 3.5 0 0 1-5 0"/>',
  browser:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M6 7h.01m2.5 0h.01m2.5 0h.01m.5 9v-3l4 1.8-2 .6-.7 1.6z"/>',
@@ -73,13 +75,13 @@ function railIcon(key){
  svg.innerHTML=iconPaths[key];
  return svg;
 }
-export function mountWorkspace(root,{getSession,saveProfile,businessStore,signOut,renderPasskeys,onReady}){
+export function mountWorkspace(root,{getSession,saveProfile,businessStore,aiopsRPC,signOut,renderPasskeys,onReady}){
  const shell=E('div','','tw-shell'),rail=E('div','','tw-rail tw-icon-rail'),nav=E('nav','','tw-nav'),view=E('div','','tw-view');
  nav.setAttribute('aria-label','Workspace');
  const brand=internal('home','','tw-rail-brand');brand.setAttribute('aria-label','Tumlio home');brand.append(railIcon('brand'));
  const brandTip=E('span','Tumlio','tw-rail-tip');brandTip.setAttribute('aria-hidden','true');brand.append(brandTip);
  const navLinks={};
- for(const [label,keys] of [['Build',['home','planner']],['Tools',['connections','browser','mcp','ai']],['Account',['profile','help']]]){
+ for(const [label,keys] of [['Build',['home','planner','aiops']],['Tools',['connections','browser','mcp','ai']],['Account',['profile','help']]]){
   const group=E('div','','tw-nav-group');group.setAttribute('role','group');group.setAttribute('aria-label',label);
   for(const k of keys){
    const a=internal(k,'','tw-navlink'),tip=E('span',pages[k],'tw-rail-tip');
@@ -199,6 +201,8 @@ export function mountWorkspace(root,{getSession,saveProfile,businessStore,signOu
   if(page==='planner'){
    if(!planner){planner=section('My business','Your launch plan, goals, and essential links in one place.');mountPlanner(planner,uid?{loadBusiness:()=>businessStore(uid),saveBusiness:snapshot=>businessStore(uid,snapshot)}:{});}
    content.append(planner);
+  }else if(page==='aiops'){
+   const s=section('AI workflows','Plan and verify a business run, with evidence before completion.');content.append(s);mountAIOps(s,{rpc:uid&&!user?.is_anonymous&&aiopsRPC?(name,args)=>aiopsRPC(uid,name,args):null,sessionFailed:failed});
   }else if(page==='home'){
    // The dedicated chat panel provides the Home heading and My business shortcut.
   }else if(page==='connections'){
