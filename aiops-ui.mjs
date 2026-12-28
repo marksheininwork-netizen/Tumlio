@@ -12,12 +12,12 @@ export function mountAIOps(root,{rpc=null,sessionFailed=false}={}){
  const panel=el('div','','ops');root.append(panel);
  const status=el('p','','ops-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const controls=el('div','','ops-controls'),content=el('div','','ops-content');
- let mode='local',runs=[],active=null,busy=false;
+ let mode='local',runs=[],active=null,busy=false,hostedReady=false;
  panel.append(el('p','Rule-first workflow planner. Record your own checks and actual evidence. No AI providers, outreach, deployments, payments or publishing are triggered here.','tw-note'),el('p','Never enter customer or personal information, credentials, full prompts, private URLs or raw output. Local previews stay in memory until you leave this page; only download a receipt if appropriate.','ops-notice'),controls,status,content);
  const disclosure=el('a','Workflow records and privacy','tw-textlink');disclosure.href='/privacy/#ai-workflows';disclosure.target='_blank';disclosure.rel='noopener noreferrer';panel.insertBefore(disclosure,controls);
  const hosted=Boolean(rpc&&!sessionFailed);
  async function call(name,args={}){
-  if(mode!=='hosted'||!rpc)throw Error('Hosted logging unavailable.');
+  if(mode!=='hosted'||!rpc||name!=='aiops_list_runs'&&!hostedReady)throw Error('Hosted logging unavailable; refresh first.');
   return rpc(name,args);
  }
  const message=t=>{status.textContent=t;};
@@ -26,8 +26,8 @@ export function mountAIOps(root,{rpc=null,sessionFailed=false}={}){
   busy=true;panel.setAttribute('aria-busy','true');[...panel.querySelectorAll('button')].forEach(b=>{b.disabled=true;});
   message('Working…');
   try{await fn();if(panel.isConnected){draw();message('Confirmed.');}}
-  catch(e){if(panel.isConnected){message(mode==='hosted'?'Hosted request was not confirmed. No local fallback or automatic retry. Use Refresh hosted runs to check before trying again.':(e?.message||'Could not finish the action.'));}}
-  finally{busy=false;panel.removeAttribute('aria-busy');if(panel.isConnected)[...panel.querySelectorAll('button')].forEach(b=>{b.disabled=false;});}
+  catch(e){if(panel.isConnected){if(mode==='hosted'){hostedReady=false;active=null;draw();}message(mode==='hosted'?'Hosted request was not confirmed. No local fallback or automatic retry. Use Refresh hosted runs to check before trying again.':(e?.message||'Could not finish the action.'));}}
+  finally{busy=false;panel.removeAttribute('aria-busy');if(panel.isConnected)[...panel.querySelectorAll('button')].forEach(b=>{b.disabled=b.dataset.opsBlocked==='true';});}
  }
  function update(run){
   validRun(run);active=run;runs=[run,...runs.filter(r=>r.id!==run.id)];
@@ -35,12 +35,12 @@ export function mountAIOps(root,{rpc=null,sessionFailed=false}={}){
  async function refresh(){
   const list=await call('aiops_list_runs');
   if(!Array.isArray(list))throw Error('Unexpected hosted list.');
-  runs=list.map(validRun);active=null;
+  runs=list.map(validRun);active=null;hostedReady=true;
  }
  async function changeMode(next){
   if(mode===next)return;
   // Never silently import or migrate local data to a hosted account.
-  mode=next;runs=[];active=null;draw();
+  mode=next;runs=[];active=null;hostedReady=false;draw();
   if(next==='hosted')await action(refresh);
  }
  function draw(){
@@ -50,14 +50,14 @@ export function mountAIOps(root,{rpc=null,sessionFailed=false}={}){
   if(mode==='hosted')controls.append(button('Refresh hosted runs',()=>void action(refresh)),button('Leave account run log',()=>void changeMode('local')));
   if(mode==='local')controls.append(button('Clear local preview',()=>{runs=[];active=null;draw();message('Local preview cleared.');}));
   if(!hosted)controls.append(el('small',sessionFailed?'Could not confirm account. Hosted logging disabled.':'Sign in if you want to use account run logs. No data is uploaded in this preview.'));
-  else if(mode==='hosted')controls.append(el('small','Only short redacted summaries and user-attested evidence are submitted to your account. All checks are assertions, not automated proof.'));
+  else if(mode==='hosted')controls.append(el('small',hostedReady?'Only short redacted summaries and user-attested evidence are submitted to your account. All checks are assertions, not automated proof.':'Refresh hosted runs to verify availability before creating or editing any run.'));
   content.replaceChildren();
   const list=el('div','','ops-list');
   list.append(el('h2',mode==='hosted'?'Your account runs':'Preview runs'));
   if(!runs.length)list.append(el('p','No runs loaded yet.','tw-note'));
   for(const run of runs){
    const b=button(WORKFLOWS[run.workflow_key].label+' • '+run.status+' • '+run.goal,()=>void action(async()=>{active=mode==='hosted'?validRun(await call('aiops_get_run',{p_run_id:run.id})):run;}));
-   if(active?.id===run.id)b.setAttribute('aria-pressed','true');
+   if(mode==='hosted'&&!hostedReady){b.dataset.opsBlocked='true';b.disabled=true;}if(active?.id===run.id)b.setAttribute('aria-pressed','true');
    list.append(b);
   }
   const create=el('form','','ops-form');
@@ -65,8 +65,8 @@ export function mountAIOps(root,{rpc=null,sessionFailed=false}={}){
   const risk=select(RISK,'draft'),goal=input(160,'What outcome does this run need?'),context=input(100,'Current situation and accountable role'),success=input(80,'Observable success criterion'),failure=input(70,'Condition that stops the run');
   goal.required=success.required=failure.required=true;
   create.append(el('h2','New workflow brief'),field('Workflow',workflow),field('Risk / requested authority',risk),field('Goal (required)',goal),field('Redacted context',context),field('Success condition (required)',success),field('Stop condition (required)',failure),el('small','Selecting a risk does not grant access or approve any action. External / irreversible requires separately documented authority.'));
-  const createBtn=el('button','Create workflow run','tw-button tw-primary');createBtn.type='submit';create.append(createBtn);
-  create.addEventListener('submit',e=>{e.preventDefault();if(!create.reportValidity())return;const input={workflow_key:workflow.value,risk:risk.value,goal:goal.value,context:context.value,success:success.value,failure:failure.value};
+  const createBtn=el('button','Create workflow run','tw-button tw-primary');createBtn.type='submit';if(mode==='hosted'&&!hostedReady){createBtn.dataset.opsBlocked='true';createBtn.disabled=true;}create.append(createBtn);
+  create.addEventListener('submit',e=>{e.preventDefault();if(mode==='hosted'&&!hostedReady){message('Refresh hosted runs before creating a run.');return;}if(!create.reportValidity())return;const input={workflow_key:workflow.value,risk:risk.value,goal:goal.value,context:context.value,success:success.value,failure:failure.value};
    let data;try{data=brief(input);}catch(e){message(e.message);return;}
    void action(async()=>{
     if(mode==='local')update(createLocal(input));
