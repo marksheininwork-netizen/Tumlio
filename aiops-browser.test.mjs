@@ -21,6 +21,7 @@ async function fixturePage(hosted=false){
 }
 try {
  const p=await fixturePage();
+ assert.equal(await p.getByRole('link',{name:'Workflow records and privacy'}).getAttribute('href'),'/privacy/#ai-workflows');
  await p.getByLabel('Workflow',{exact:true}).selectOption('app_development');
  await p.getByLabel('Risk / requested authority',{exact:true}).selectOption('external');
  for(const [name,value] of [['Goal (required)','Prepare synthetic QA'],['Redacted context','Fictional run'],['Success condition (required)','All tests observed'],['Stop condition (required)','Stop on any failure']])await p.getByLabel(name,{exact:true}).fill(value);
@@ -43,6 +44,13 @@ try {
  await p.getByRole('button',{name:'Clear local preview'}).click();assert(await p.getByText('No runs loaded yet.').isVisible());
  await p.close();
  console.log('PASS guest external gate, five check records, completion, terminal immutability, three widths, clear');
+ const policy=await browser.newPage();
+ await policy.route('**/*',r=>r.abort());
+ await policy.setContent(await readFile(new URL('privacy/index.html',import.meta.url),'utf8'));
+ assert(await policy.locator('#ai-workflows').isVisible());
+ assert(await policy.getByText(/short check evidence/).isVisible());
+ await policy.close();
+ console.log('PASS workflow-log disclosure in existing privacy page');
  const q=await fixturePage(true);
  await q.getByRole('button',{name:'Use account run log'}).click();
  await q.getByText(/Hosted request was not confirmed/).waitFor();
