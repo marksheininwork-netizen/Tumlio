@@ -14,6 +14,7 @@ export function mountAIOps(root,{rpc=null,sessionFailed=false}={}){
  const controls=el('div','','ops-controls'),content=el('div','','ops-content');
  let mode='local',runs=[],active=null,busy=false;
  panel.append(el('p','Rule-first workflow planner. Record your own checks and actual evidence. No AI providers, outreach, deployments, payments or publishing are triggered here.','tw-note'),el('p','Never enter customer or personal information, credentials, full prompts, private URLs or raw output. Local previews stay in memory until you leave this page; only download a receipt if appropriate.','ops-notice'),controls,status,content);
+ const disclosure=el('a','Workflow records and privacy','tw-textlink');disclosure.href='/privacy/#ai-workflows';disclosure.target='_blank';disclosure.rel='noopener noreferrer';panel.insertBefore(disclosure,controls);
  const hosted=Boolean(rpc&&!sessionFailed);
  async function call(name,args={}){
   if(mode!=='hosted'||!rpc)throw Error('Hosted logging unavailable.');
