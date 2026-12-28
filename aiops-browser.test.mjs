@@ -57,6 +57,7 @@ try {
  assert(await q.getByText('Account run log',{exact:true}).isVisible());
  assert(await q.getByText('No runs loaded yet.').isVisible());
  assert.equal(await q.getByText('Local-only preview',{exact:true}).count(),0);
+ assert.equal(await q.getByRole('button',{name:'Create workflow run'}).isEnabled(),false);
  await q.close();
  console.log('PASS synthetic hosted unavailability, no local fallback');
 } finally {await browser.close();}
